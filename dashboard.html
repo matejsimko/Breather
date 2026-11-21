@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nádych</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <nav><a href="#prehlad" data-i18n="nav_overview"></a><a href="#nastavenia" data-i18n="nav_settings"></a></nav>
+
+  <main>
+    <section id="prehlad">
+      <h1><span id="today"></span><span id="trend"></span></h1>
+      <p class="lead" id="insight"></p>
+
+      <div class="score">
+        <figure class="ring" id="ring" role="img">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-bg" id="ring-bg" cx="60" cy="60" r="52"/>
+            <circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="52"/>
+          </svg>
+          <figcaption><b id="ring-num"></b><span data-i18n="ring_label"></span></figcaption>
+        </figure>
+        <dl class="stats">
+          <div><dt id="t-wins"></dt><dd data-i18n="tile_wins"></dd></div>
+          <div><dt id="t-best"></dt><dd data-i18n="tile_best"></dd></div>
+          <div><dt id="t-kept"></dt><dd data-i18n="tile_kept"></dd></div>
+          <div><dt id="t-saved"></dt><dd data-i18n="tile_saved"></dd></div>
+        </dl>
+      </div>
+
+      <figure class="card">
+        <figcaption><span data-i18n="c_days"></span><small data-i18n="c_days_sub"></small></figcaption>
+        <div id="c-days"></div>
+      </figure>
+      <figure class="card">
+        <figcaption data-i18n="c_reasons"></figcaption>
+        <div id="c-reasons"></div>
+      </figure>
+      <figure class="card">
+        <figcaption data-i18n="c_hours"></figcaption>
+        <div id="c-hours"></div>
+      </figure>
+
+      <div class="row">
+        <button class="btn small" id="csv" data-i18n="csv"></button>
+        <button class="btn small" id="json" data-i18n="json"></button>
+      </div>
+    </section>
+
+    <section id="nastavenia">
+      <h2 data-i18n="nav_settings"></h2>
+
+      <div class="card">
+        <h3 data-i18n="lang_title"></h3>
+        <div class="seg" role="radiogroup" data-i18n-aria="lang_title">
+          <label><input type="radio" name="lang" value="sk">Slovenčina</label>
+          <label><input type="radio" name="lang" value="en">English</label>
+        </div>
+        <p class="muted small-note" data-i18n="lang_note"></p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="sites_title"></h3>
+        <div class="chips" id="sites"></div>
+        <p class="muted small-note" id="grant-hint" data-i18n="grant_hint" hidden></p>
+        <form class="line" id="site-form">
+          <input id="site-new" autocomplete="off" data-i18n-ph="site_ph" data-i18n-aria="site_aria">
+          <button class="btn small" data-i18n="add"></button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="why_title"></h3>
+        <p class="muted" data-i18n="why_hint"></p>
+        <input id="why" maxlength="140" data-i18n-ph="why_ph" data-i18n-aria="why_title">
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="visual_title"></h3>
+        <div class="seg" role="radiogroup" data-i18n-aria="visual_title">
+          <label><input type="radio" name="visual" value="figure"><span data-i18n="visual_figure"></span></label>
+          <label><input type="radio" name="visual" value="camera"><span data-i18n="visual_camera"></span></label>
+        </div>
+        <p class="muted" id="visual-note" data-i18n="camera_denied" hidden></p>
+        <p class="muted small-note" data-i18n="camera_private"></p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="budgets_title"></h3>
+        <p class="muted" data-i18n="budgets_hint"></p>
+        <input id="budgets" inputmode="numeric" data-i18n-aria="budgets_title">
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="reasons_title"></h3>
+        <p class="muted" data-i18n="reasons_hint"></p>
+        <div id="reasons"></div>
+        <button class="btn small" id="reason-add" data-i18n="add_reason"></button>
+      </div>
+    </section>
+  </main>
+
+  <div id="saved" aria-live="polite" data-i18n="saved"></div>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+.lang { position: fixed; top: 1.25rem; right: 1.5rem; }
+.seg { display: inline-flex; gap: 0.25rem; padding: 0.25rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+.seg label { padding: 0.35rem 0.85rem; border-radius: 999px; font-weight: 700; font-size: 0.875rem; color: var(--muted); cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(:checked) { background: var(--calm); color: var(--calm-ink); }
+.seg label:has(:focus-visible) { outline: 2px solid var(--calm); outline-offset: 2px; }
+
+#s-sites h2 { margin-top: 3rem; }
+.hint { margin-top: 0.5rem; color: var(--muted); }
+.hint.hot { color: var(--hot); }
+
+.picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 1.5rem; }
+.pick {
+  padding: 0.65rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+.pick:hover { background: var(--surface-2); }
+.pick[aria-pressed="true"] { background: var(--calm); border-color: var(--calm); color: var(--calm-ink); }
+.pick:active { transform: scale(0.97); }
+
+#other-form, #why-form { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.25rem; }
+#why-form { margin-top: 2rem; }
+#other, #why {
+  flex: 1 1 18rem;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 0.85rem 1.1rem;
+  font-size: 1.0625rem;
+  outline: 0;
+}
+#why { flex-basis: 100%; font-size: 1.25rem; }
+#why-form .actions { margin-top: 1rem; }
+#other:focus, #why:focus { border-color: var(--calm); }
+
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.75rem; margin-top: 2.5rem; }
+.option {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  padding: 2rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background: var(--surface);
+  cursor: pointer;
+}
+.option:hover { background: var(--surface-2); border-color: var(--calm); }
+.option:active { transform: scale(0.98); }
+.option svg { width: 4rem; height: 4rem; margin-bottom: 0.5rem; fill: var(--calm); stroke: var(--calm); }
+.option b { font: 700 1.25rem/1.2 var(--display); }
+.option span { color: var(--muted); font-size: 0.9375rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pick:active, .option:active { transform: none; }
+}

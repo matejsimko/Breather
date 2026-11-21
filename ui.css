@@ -1,0 +1,65 @@
+/* Spoločné základy pre bránu aj prehľad. */
+:root {
+  color-scheme: dark;
+  --bg: #0c0c0e;
+  --surface: #17171b;
+  --surface-2: #212127;
+  --line: #2e2e36;
+  --text: #f6f4ef;
+  --muted: #9b9ba5;
+  --hot: #ff6b3d;   /* konfrontácia: čo ťa to stálo */
+  --calm: #7be0b0;  /* dych a dobré rozhodnutia */
+  --calm-ink: #06281a;
+  --display: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@media (prefers-contrast: more) {
+  :root { --line: #6a6a75; --muted: #cfcfd6; }
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html {
+  font: 16px/1.5 var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 {
+  font: 800 clamp(2.75rem, 7vw, 5rem)/0.98 var(--display);
+  letter-spacing: -0.03em;
+}
+h2 {
+  font: 700 1.5rem/1.2 var(--display);
+  letter-spacing: -0.01em;
+}
+
+button, input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--calm); outline-offset: 3px; }
+
+.hot { color: var(--hot); }
+.calm { color: var(--calm); }
+.muted { color: var(--muted); }
+
+.btn {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 0.8rem 1.4rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+a.btn { display: inline-block; color: inherit; text-decoration: none; }
+.btn:hover { background: var(--surface-2); }
+.btn:active { transform: scale(0.97); }
+.btn.primary {
+  background: var(--calm);
+  border-color: var(--calm);
+  color: var(--calm-ink);
+  font-weight: 700;
+}
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.small { padding: 0.5rem 1rem; font-size: 0.9375rem; }

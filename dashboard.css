@@ -1,0 +1,146 @@
+html { scroll-behavior: smooth; }
+body { padding: 1.5rem; }
+main { width: min(54rem, 100%); margin: 0 auto; }
+section { padding: 3rem 0; }
+
+nav { display: flex; justify-content: flex-end; gap: 1.5rem; width: min(54rem, 100%); margin: 0 auto; }
+nav a { color: var(--muted); text-decoration: none; font-weight: 600; }
+nav a:hover { color: var(--text); }
+
+h1 span { display: block; }
+#prehlad > h1, #prehlad > .lead { text-align: center; }
+h3 { font: 700 1.1875rem/1.3 var(--display); }
+.lead { color: var(--muted); font-size: 1.25rem; margin-top: 1.25rem; }
+.row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
+
+.score {
+  display: grid;
+  grid-template-columns: 15rem 1fr;
+  align-items: center;
+  gap: 2.5rem;
+  margin-top: 3rem;
+  padding: 2rem;
+  border-radius: 1.5rem;
+  background: var(--surface);
+}
+@media (max-width: 40rem) { .score { grid-template-columns: 1fr; justify-items: center; } }
+.ring { position: relative; width: 15rem; margin: 0; }
+.ring svg { display: block; width: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 12; }
+.ring-bg { stroke: rgb(255 107 61 / 0.45); }
+.ring-bg.empty { stroke: var(--surface-2); }
+.ring-fg { stroke: var(--calm); stroke-linecap: round; stroke-dasharray: 0 999; }
+.ring figcaption { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.ring b { font: 800 2.75rem/1 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.ring span { margin-top: 0.4rem; color: var(--muted); font-size: 0.875rem; font-weight: 600; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem 1.25rem; margin: 0; }
+.stats dt { font: 800 1.75rem/1 var(--display); letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stats dd { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.875rem; line-height: 1.35; }
+
+.card { background: var(--surface); border-radius: 1.25rem; padding: 1.5rem; margin-top: 0.75rem; }
+.card > .muted { margin-top: 0.25rem; font-size: 0.9375rem; }
+figcaption { font: 700 1.0625rem/1.3 var(--display); margin-bottom: 1.5rem; }
+figcaption small { display: block; margin-top: 0.2rem; font: 400 0.875rem/1.4 var(--sans); color: var(--muted); }
+
+/* Stĺpcové grafy: jedna séria, jedna farba. Hodnota je vždy čas na stránke. */
+.bars, .xs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; }
+.bars { height: 11rem; border-bottom: 1px solid var(--line); }
+.col { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.bar { width: min(100%, 3rem); background: var(--hot); border-radius: 4px 4px 0 0; }
+.col:hover .bar { filter: brightness(1.2); }
+.val { margin-bottom: 0.3rem; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.xs { margin-top: 0.5rem; text-align: center; color: var(--muted); font-size: 0.8125rem; }
+.xs small { display: block; font-size: 0.75rem; }
+
+.col:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 0.25rem);
+  z-index: 1;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface-2);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hrow { display: grid; grid-template-columns: minmax(8rem, 16rem) 1fr auto; align-items: center; gap: 1rem; padding: 0.55rem 0; }
+.hrow small { display: block; color: var(--muted); font-size: 0.8125rem; }
+.hrow .track { height: 0.75rem; }
+.hrow .fill { height: 100%; min-width: 2px; background: var(--hot); border-radius: 0 4px 4px 0; }
+.hrow .num { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Nastavenia */
+#nastavenia h2 { font-size: 2rem; margin-bottom: 1.5rem; }
+input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  outline: 0;
+}
+input:focus { border-color: var(--calm); }
+.card > input, .card > .chips, .card > form, #reasons { margin-top: 1rem; }
+.line { display: flex; align-items: center; gap: 0.5rem; }
+.line .num { flex: 0 0 5rem; text-align: right; }
+.line .muted { white-space: nowrap; font-size: 0.875rem; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip { display: flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.4rem 0.35rem 0.9rem; border-radius: 999px; background: var(--surface-2); font-weight: 600; }
+.x {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.x:hover { background: var(--line); color: var(--text); }
+
+.reason-edit { padding: 1.25rem 0; border-top: 1px solid var(--line); }
+.reason-edit > .line:first-child input:first-child { font-weight: 600; }
+.checks { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; margin: 0.9rem 0; font-size: 0.9375rem; }
+.checks label { display: flex; align-items: center; gap: 0.45rem; cursor: pointer; }
+.checks input { accent-color: var(--calm); width: 1rem; height: 1rem; }
+.alts { display: grid; gap: 0.5rem; justify-items: start; }
+.alts .line { width: 100%; }
+#reason-add { margin-top: 0.5rem; }
+
+#saved {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--calm);
+  color: var(--calm-ink);
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.seg { display: inline-flex; gap: 0.25rem; margin-top: 1rem; padding: 0.25rem; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
+.seg label { padding: 0.55rem 1.1rem; border-radius: 999px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(:checked) { background: var(--calm); color: var(--calm-ink); }
+.seg label:has(:focus-visible) { outline: 2px solid var(--calm); outline-offset: 2px; }
+.small-note { margin-top: 0.75rem; font-size: 0.875rem; }
+.chip.warn { background: none; border: 1px dashed var(--muted); }
+.grant {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  background: var(--calm);
+  color: var(--calm-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}

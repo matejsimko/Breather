@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nádych</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="gate.css">
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+  <div class="lang seg" role="radiogroup" aria-label="Language">
+    <label><input type="radio" name="lang" value="sk">SK</label>
+    <label><input type="radio" name="lang" value="en">EN</label>
+  </div>
+
+  <main>
+    <section class="step" id="s-sites">
+      <h1 data-i18n="w_hello"></h1>
+      <p class="lead" data-i18n="w_lead"></p>
+      <h2 data-i18n="w_sites_title"></h2>
+      <p class="hint" data-i18n="w_sites_hint"></p>
+      <div class="picks" id="picks"></div>
+      <form id="other-form">
+        <input id="other" autocomplete="off" data-i18n-ph="w_other_ph" data-i18n-aria="w_other_ph">
+        <button class="btn" data-i18n="add"></button>
+      </form>
+      <p class="hint hot" id="pick-one" data-i18n="w_pick_one" hidden></p>
+      <div class="actions"><button class="btn primary" id="sites-next" data-i18n="next"></button></div>
+    </section>
+
+    <section class="step" id="s-why" hidden>
+      <h1 data-i18n="w_why_title"></h1>
+      <p class="lead" data-i18n="w_why_hint"></p>
+      <form id="why-form">
+        <input id="why" maxlength="140" autocomplete="off" data-i18n-ph="why_ph" data-i18n-aria="w_why_title">
+        <div class="actions">
+          <button class="btn primary" data-i18n="next"></button>
+          <button class="btn" type="button" id="why-skip" data-i18n="skip"></button>
+        </div>
+      </form>
+    </section>
+
+    <section class="step" id="s-visual" hidden>
+      <h1 data-i18n="w_visual_title"></h1>
+      <div class="options">
+        <button class="option" data-visual="figure">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="16" r="8"/>
+            <path d="M18 34c0-6 6-9 14-9s14 3 14 9v12H18z"/>
+            <path d="M8 50c0-4 10-6 24-6s24 2 24 6-10 6-24 6S8 54 8 50z"/>
+          </svg>
+          <b data-i18n="visual_figure"></b>
+          <span data-i18n="w_figure_sub"></span>
+        </button>
+        <button class="option" data-visual="camera">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect x="8" y="14" width="48" height="36" rx="8" fill="none" stroke-width="4"/>
+            <circle cx="32" cy="30" r="7"/>
+            <path d="M20 46c2-6 7-8 12-8s10 2 12 8z"/>
+          </svg>
+          <b data-i18n="visual_camera"></b>
+          <span data-i18n="w_camera_sub"></span>
+        </button>
+      </div>
+      <p class="hint hot" id="cam-denied" data-i18n="camera_denied" hidden></p>
+      <p class="hint" data-i18n="camera_private"></p>
+    </section>
+
+    <section class="step" id="s-done" hidden>
+      <h1><span data-i18n="w_done1"></span><span class="calm" data-i18n="w_done2"></span></h1>
+      <p class="lead" id="done-lead"></p>
+      <p class="hint hot" id="no-perm" data-i18n="w_no_perm" hidden></p>
+      <div class="actions">
+        <a class="btn primary" id="open-site"></a>
+        <a class="btn" href="dashboard.html#nastavenia" data-i18n="nav_settings"></a>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="welcome.js"></script>
+</body>
+</html>
