@@ -1,4 +1,4 @@
-import { matchSite, lastEntered, summarize, breath } from './core.js';
+import { matchSite, lastEntered, summarize, breath, originsFor } from './core.js';
 import { getSettings, getRecords, putRecord } from './store.js';
 import { translator, translatePage } from './i18n.js';
 
@@ -12,6 +12,11 @@ const records = await getRecords();
 const site = matchSite(to, settings.sites);
 const t = translator(settings.lang);
 translatePage(t, settings.lang);
+
+// Bez prístupu k stránke nebeží content.js: nemeria sa čas, nepríde check-in ani režim bez feedu.
+// Preto si ho vypýtame tu, pri výbere minút. request() musí ísť synchrónne z kliknutia.
+const perms = globalThis.chrome?.permissions;
+const hasAccess = !perms || await perms.contains({ origins: originsFor(site) });
 
 // Pokus sa uloží až po výbere dôvodu. Kým nezvolíš čas, počíta sa ako odchod.
 const rec = { id: crypto.randomUUID(), t: Date.now(), site, outcome: 'left' };
@@ -195,7 +200,7 @@ for (const m of settings.budgets) {
   const b = document.createElement('button');
   b.className = 'budget';
   b.innerHTML = `<b>${m}</b><span>min</span>`;
-  b.onclick = () => enter(m);
+  b.onclick = () => (hasAccess ? Promise.resolve() : perms.request({ origins: originsFor(site) })).finally(() => enter(m));
   $('budgets').append(b);
 }
 
@@ -210,6 +215,8 @@ async function enter(plannedMin) {
     focus: !!reason.focus,
   });
   await putRecord(rec);
+  // content.js musí byť zaregistrovaný skôr, než sa stránka načíta
+  if (!hasAccess) await chrome.runtime.sendMessage({ type: 'sync' });
   location.replace(to);
 }
 

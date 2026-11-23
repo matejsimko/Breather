@@ -55,6 +55,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 });
 
 async function handle(msg, sender) {
+  if (msg.type === 'sync') {
+    syncScripts();
+    await queue;
+    return {};
+  }
   const s = await stateFor(sender.url);
   if (!s) return { state: 'off' };
   const { rec } = s;
