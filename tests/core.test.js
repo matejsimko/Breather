@@ -111,3 +111,23 @@ test('extendWait: čakanie podľa dôvodu, každé predĺženie dlhšie', async 
   assert.equal(extendWait({ waitS: 60 }, 2), 180);
   assert.equal(extendWait({}, 0), 30);
 });
+
+test('capMin: 2 h, každý deň o 15 min menej, nie pod 30 min', async () => {
+  const { capMin } = await import('../core.js');
+  const cap = { startMin: 120, stepMin: 15, floorMin: 30, since: '2026-11-24' };
+  const day = (d, h = 12) => new Date(2026, 10, d, h).getTime();
+  assert.equal(capMin(cap, day(24)), 120);
+  assert.equal(capMin(cap, day(24, 23)), 120);
+  assert.equal(capMin(cap, day(25, 0)), 105);
+  assert.equal(capMin(cap, day(28)), 60);
+  assert.equal(capMin(cap, day(30)), 30);
+  assert.equal(capMin(cap, new Date(2027, 0, 5).getTime()), 30);
+  assert.equal(capMin({ ...cap, since: null }, day(28)), 120);
+});
+
+test('todayMs: len relácie od polnoci', async () => {
+  const { todayMs } = await import('../core.js');
+  const now = new Date(2026, 10, 24, 15).getTime();
+  const recs = [{ t: new Date(2026, 10, 24, 9).getTime(), usedMs: 60e3 }, { t: new Date(2026, 10, 23, 23).getTime(), usedMs: 99e3 }, { t: now, usedMs: 30e3 }, { t: now }];
+  assert.equal(todayMs(recs, now), 90e3);
+});

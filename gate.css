@@ -63,6 +63,9 @@ h1 span { display: block; }
   cursor: pointer;
 }
 .reason:hover { background: var(--surface-2); border-color: var(--line); }
+.reason:disabled { opacity: 0.35; cursor: not-allowed; }
+.cap { margin: 1.5rem 0 0; color: var(--muted); font-weight: 600; }
+.cap.hot { color: var(--hot); }
 .reason:hover .ico { transform: scale(1.08); }
 .reason:active { transform: scale(0.97); }
 .reason kbd {

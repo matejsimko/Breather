@@ -30,9 +30,11 @@ export function defaults(lang) {
     why: '',
     visual: 'figure', // 'figure' = meditujúca postavička, 'camera' = vidíš seba
     budgets: [5, 10, 20],
+    // Denný strop: od dňa 'since' každý deň o stepMin menej, nikdy nie pod floorMin.
+    cap: { startMin: 120, stepMin: 15, floorMin: 30, since: null },
     reasons: [
       { id: 'find', label: r.find, waitS: 10, needsNote: true, focus: true, alts: [] },
-      { id: 'work', label: r.work, waitS: 15, needsNote: false, focus: false, alts: [] },
+      { id: 'work', label: r.work, waitS: 15, needsNote: false, focus: true, alts: [] },
       { id: 'food', label: r.food, waitS: 30, needsNote: false, focus: false, alts: r.foodAlts },
       { id: 'bored', label: r.bored, waitS: 60, needsNote: false, focus: false, alts: r.boredAlts.map((label) => ({ label })) },
     ],
@@ -62,6 +64,19 @@ export function lastEntered(records, site) {
 export function sessionState(rec, now) {
   if (!rec || rec.ended || now - rec.lastBeat > GRACE_MS) return 'gate';
   return rec.usedMs >= rec.budgetMs ? 'expired' : 'ok';
+}
+
+export const localDate = (now) => new Date(now).toLocaleDateString('sv'); // "2026-11-24"
+
+export function capMin(cap, now) {
+  const days = cap.since ? Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(cap.since + 'T00:00').getTime()) / 864e5) : 0;
+  return Math.max(cap.floorMin, cap.startMin - cap.stepMin * Math.max(0, days));
+}
+
+// Čas na sledovaných stránkach od dnešnej polnoci, zo všetkých relácií.
+export function todayMs(records, now) {
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  return records.filter((r) => r.t >= midnight).reduce((sum, r) => sum + (r.usedMs || 0), 0);
 }
 
 // Predĺženie stojí čakanie podľa dôvodu (s úmyslom krátko, z nudy dlho) a každé ďalšie je dlhšie.

@@ -1,13 +1,7 @@
-import { matchSite, lastEntered, sessionState, applyBeat, originsFor, extendWait } from './core.js';
+import { matchSite, lastEntered, sessionState, applyBeat, originsFor, extendWait, capMin, todayMs, localDate } from './core.js';
 import { getSettings, saveSettings, getRecords, putRecord } from './store.js';
 
 const gateUrl = (url) => chrome.runtime.getURL('gate.html') + '?to=' + encodeURIComponent(url);
-
-async function todayMin(now) {
-  const midnight = new Date(now).setHours(0, 0, 0, 0);
-  const ms = (await getRecords()).filter((r) => r.t >= midnight).reduce((sum, r) => sum + (r.usedMs || 0), 0);
-  return Math.round(ms / 60e3);
-}
 
 async function stateFor(url) {
   const site = matchSite(url, (await getSettings()).sites);
@@ -20,6 +14,9 @@ async function stateFor(url) {
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   const { settings } = await chrome.storage.local.get('settings');
   if (!settings) await saveSettings(await getSettings());
+  // Denný strop začne klesať odo dňa, keď sa objavil.
+  const s = await getSettings();
+  if (!s.cap.since) await saveSettings({ ...s, cap: { ...s.cap, since: localDate(Date.now()) } });
   if (reason === 'install') chrome.tabs.create({ url: 'welcome.html' });
   syncScripts();
   startHeal();
@@ -99,6 +96,9 @@ async function handle(msg, sender) {
   if (!s) return { state: 'off' };
   const { rec } = s;
   const now = Date.now();
+  // Denný strop platí pre všetko okrem „idem po konkrétnu vec“.
+  const cap = capMin((await getSettings()).cap, now);
+  const capLeft = async () => (rec.reasonId === 'find' ? Infinity : cap * 60e3 - todayMs(await getRecords(), now));
 
   if (msg.type === 'end') {
     rec.ended = true;
@@ -109,6 +109,7 @@ async function handle(msg, sender) {
     return {};
   }
   if (msg.type === 'extend') {
+    if ((await capLeft()) <= 0) return { state: 'expired' };
     rec.budgetMs = rec.usedMs + msg.min * 60e3;
     rec.ext += 1;
     rec.extMin = (rec.extMin ?? 0) + msg.min;
@@ -127,10 +128,15 @@ async function handle(msg, sender) {
     else applyBeat(rec, now);
     await putRecord(rec);
   }
-  const state = sessionState(rec, now);
+  const left = await capLeft();
+  const capped = left <= 0;
+  let state = sessionState(rec, now);
+  if (state === 'ok' && capped) state = 'expired';
   return {
     state,
-    leftMs: rec.budgetMs - rec.usedMs,
+    capped,
+    capMin: cap,
+    leftMs: Math.min(rec.budgetMs - rec.usedMs, left),
     focus: rec.focus,
     note: rec.note,
     ext: rec.ext,
@@ -139,6 +145,6 @@ async function handle(msg, sender) {
     reasonId: rec.reasonId,
     waitS: extendWait(rec, rec.ext),
     nextWaitS: extendWait(rec, rec.ext + 1),
-    todayMin: state === 'expired' ? await todayMin(now) : 0,
+    todayMin: state === 'expired' ? Math.round(todayMs(await getRecords(), now) / 60e3) : 0,
   };
 }

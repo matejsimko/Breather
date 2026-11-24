@@ -77,9 +77,11 @@ try {
     }
   };
 
+  const targetOf = new Map();
   const tab = async (url = 'about:blank') => {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const s = await attach(targetId);
+    targetOf.set(s, targetId);
     await send('Page.enable', {}, s);
     await send('Network.enable', {}, s);
     await send('Network.setCookie', { name: 'SOCS', value: 'CAI', domain: '.youtube.com', path: '/', secure: true }, s);
@@ -89,7 +91,7 @@ try {
   const href = (s) => evalIn(s, 'location.href').catch(() => 'n/a');
   const isGate = async (s) => (await href(s)).includes('/gate.html');
   const passGate = async (s, reasonIdx, note) => {
-    await send('Target.activateTarget', { targetId: (await send('Target.getTargets')).targetInfos.find(t => t.attached && t.url.includes('gate.html'))?.targetId ?? '' }).catch(() => {});
+    await send('Target.activateTarget', { targetId: targetOf.get(s) }); // bránu môže mať otvorenú aj iná karta
     await evalIn(s, `document.querySelectorAll('.reason')[${reasonIdx}].click()`);
     await sleep(400);
     if (note) await evalIn(s, `document.getElementById('note').value = ${JSON.stringify(note)}; document.getElementById('note-form').requestSubmit()`);
@@ -143,6 +145,8 @@ try {
   check('video v relácii bez brány', st.url.startsWith('/watch'), st.url);
   await shot(A.s, 'e2-video');
   check('video: odporúčania skryté', st.related.startsWith('0/') || st.related === '0/0', st.related);
+  const autonav = await evalIn(A.s, `document.querySelector('.ytp-autonav-toggle-button')?.getAttribute('aria-checked') ?? 'none'`);
+  check('automatické prehrávanie ďalšieho videa je vypnuté', autonav === 'false', autonav);
   await evalIn(A.s, `document.querySelector('ytd-topbar-logo-renderer a, a#logo')?.click()`);
   await sleep(3500);
   st = await ytState(A.s);
@@ -264,6 +268,8 @@ try {
   await passGate(C.s, 2);
   await sleep(4000);
   check('relácia „jem“', !(await isGate(C.s)), await href(C.s));
+  const food = await ytState(C.s);
+  check('„jem“: feed vidno, Shorts nie', !food.focus && !food.grid.startsWith('0/') && food.shorts.startsWith('0/'), JSON.stringify(food));
   const fsReq = await evalG(C.s, `document.querySelector('ytd-app').requestFullscreen().then(() => 'ok', (e) => 'err ' + e.message)`);
   await sleep(1500);
   const inFs = await evalIn(C.s, `({ fs: !!document.fullscreenElement, pill: !!document.fullscreenElement?.querySelector(':scope > [data-nadych-left]') })`);
@@ -304,6 +310,28 @@ try {
   let healed = false;
   for (let i = 0; i < 40 && !healed; i++) { await sleep(1000); healed = (await alive()) === true; }
   check('karta bez skriptu ho do 30 s dostane späť', healed, 'hneď po otvorení: ' + fresh);
+
+  await bg(`chrome.scripting.registerContentScripts([{ id: 'nadych', js: ['content.js'], matches: ['*://youtube.com/*', '*://*.youtube.com/*'], runAt: 'document_start' }])`);
+
+  // --- 12: Short sa otvorí ako obyčajné video
+  await send('Target.activateTarget', { targetId: C.targetId });
+  await send('Page.navigate', { url: 'https://www.youtube.com/shorts/jNQXAC9IVRw' }, C.s);
+  await sleep(4000);
+  check('odkaz na Short → obyčajné video', (await href(C.s)).includes('/watch?v=jNQXAC9IVRw'), await href(C.s));
+
+  // --- 13: denný strop (tu 1 min, dnes je už minutý)
+  await bg(`chrome.storage.local.get('settings').then(({settings}) => chrome.storage.local.set({ settings: { ...settings, cap: { startMin: 1, stepMin: 0, floorMin: 1, since: null } } }))`);
+  check('po strope príde check-in', await waitOverlay(C.s, 25));
+  const capTexts = (await nodes(C.s)).map((x) => x.text).join(' ');
+  check('check-in hovorí o strope a nedá sa pokračovať', (await ytState(C.s)).overlay && /strop|cap/i.test(capTexts) && !(await button(C.s, MORE).then((b) => b && visible(C.s, b))));
+  await shot(C.s, 'e8-strop');
+  await click(C.s, END);
+  await sleep(1500);
+  const D = await tab(YT);
+  await sleep(3000);
+  const gateCap = await evalIn(D.s, `({ text: document.getElementById('cap').textContent, enabled: [...document.querySelectorAll('.reason')].map(b => !b.disabled) })`);
+  check('brána po strope pustí len „konkrétnu vec“', JSON.stringify(gateCap.enabled) === '[true,false,false,false]', JSON.stringify(gateCap));
+  await shot(D.s, 'e9-brana-strop');
 } catch (e) {
   check('skúška dobehla', false, e.stack);
 } finally {

@@ -20,6 +20,8 @@
       rather: 'Radšej: {a}', today: 'Dnes už {t} min na týchto stránkach.',
       promise: 'Sľub {p} min. Realita {u} min.', breathe: 'Nadýchni sa. Pomaly vydýchni.',
       how_long: 'Na koľko?', next_wait: 'Ďalšie predĺženie: {s} s čakania.', min: 'min',
+      capped: 'Dnešný strop je minutý.', capped_here: '{t} z {c} min.',
+      capped_said: 'Ďalej už len po konkrétnu vec. Zajtra je strop o kúsok nižšie.',
     },
     en: {
       expired: 'Time’s up.', here: 'You’ve been here {u} min.', said: 'You said <b>{p} min</b>.',
@@ -28,23 +30,41 @@
       rather: 'Instead: {a}', today: '{t} min on these sites today.',
       promise: 'Promised {p} min. Reality {u} min.', breathe: 'Breathe in. Slowly out.',
       how_long: 'How long?', next_wait: 'Next extension: {s} s wait.', min: 'min',
+      capped: 'Daily cap reached.', capped_here: '{t} of {c} min.',
+      capped_said: 'From here, only for one specific thing. Tomorrow’s cap is a bit lower.',
     },
   };
   const lang = settings.lang ?? (/^(sk|cs)/i.test(navigator.language) ? 'sk' : 'en');
   const t = (key, vars = {}) => (T[lang] ?? T.en)[key].replace(/\{(\w+)\}/g, (_, k) => vars[k]);
 
   if (host.endsWith('youtube.com')) {
-    const hide = [
-      'ytd-browse[page-subtype="home"] ytd-rich-grid-renderer',
+    // Shorts vždy preč. Feed a odporúčania len v režime bez feedu (podľa dôvodu).
+    const shorts = [
       'ytd-rich-shelf-renderer', 'ytd-reel-shelf-renderer', 'grid-shelf-view-model', 'ytd-shorts',
-      '#related', 'ytd-watch-next-secondary-results-renderer',
-      '.html5-endscreen', '.ytp-ce-element', '.ytp-fullscreen-grid',
+      'ytd-rich-item-renderer:has(a[href^="/shorts"])', 'ytd-video-renderer:has(a[href^="/shorts"])',
       'ytd-guide-entry-renderer:has(a[title="Shorts"])', 'ytd-mini-guide-entry-renderer:has(a[title="Shorts"])',
       'a[href^="/shorts"]',
     ];
+    const feed = [
+      'ytd-browse[page-subtype="home"] ytd-rich-grid-renderer',
+      '#related', 'ytd-watch-next-secondary-results-renderer',
+      '.html5-endscreen', '.ytp-ce-element', '.ytp-fullscreen-grid',
+    ];
     const style = document.createElement('style');
-    style.textContent = hide.map((s) => `html[data-nadych-focus] ${s}`).join(',') + '{display:none!important}';
+    style.textContent = [...shorts, ...feed.map((s) => `html[data-nadych-focus] ${s}`)].join(',') + '{display:none!important}';
     root.append(style);
+
+    // Odkaz na Short sa otvorí ako obyčajné video, bez nekonečného scrollu.
+    const unshort = () => {
+      const id = location.pathname.match(/^\/shorts\/([\w-]+)/)?.[1];
+      if (id) location.replace('/watch?v=' + id);
+    };
+    unshort();
+    document.addEventListener('yt-navigate-finish', unshort);
+
+    // Automatické prehrávanie ďalšieho videa vždy vypnuté.
+    const noAutoplay = () => document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]')?.click();
+    setInterval(noAutoplay, 2000); // prepínač sa objaví až s prehrávačom
   }
 
   // Čas beží, kým je karta vpredu, v obraze v obraze alebo kým v nej niečo hrá (aj na pozadí).
@@ -201,15 +221,16 @@
     const $ = (sel) => shadow.getElementById(sel);
     const show = (id) => ['ask', 'wait', 'pick'].forEach((s) => { $(s).hidden = s !== id; });
 
-    $('top').textContent = t('expired');
-    $('here').textContent = t('here', { u: r.usedMin });
-    $('said').innerHTML = t('said', { p: r.plannedMin }) + (r.ext ? t('ext', { e: r.ext }) : '');
+    $('top').textContent = t(r.capped ? 'capped' : 'expired');
+    $('here').textContent = r.capped ? t('capped_here', { t: r.todayMin, c: r.capMin }) : t('here', { u: r.usedMin });
+    $('said').innerHTML = r.capped ? t('capped_said') : t('said', { p: r.plannedMin }) + (r.ext ? t('ext', { e: r.ext }) : '');
     if (r.note) {
       $('note').textContent = t('note', { n: r.note });
       $('note').hidden = false;
     }
     $('end').textContent = t('end');
     $('more').textContent = t('more');
+    $('more').hidden = !!r.capped; // po strope sa nepredlžuje
 
     // Koniec: alternatíva s odkazom otvorí odkaz v tejto karte, inak sa karta zavrie.
     const end = (go) => chrome.runtime.sendMessage({ type: 'end', go });

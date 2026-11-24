@@ -1,4 +1,4 @@
-import { matchSite, lastEntered, summarize, breath, originsFor } from './core.js';
+import { matchSite, lastEntered, summarize, breath, originsFor, capMin, todayMs } from './core.js';
 import { getSettings, getRecords, putRecord } from './store.js';
 import { translator, translatePage } from './i18n.js';
 
@@ -51,6 +51,14 @@ if (prev && prev.usedMs > (prev.plannedMin + 1) * 60e3) {
   $('gap').hidden = false;
 }
 
+// Denný strop: koľko zostáva, a keď je minutý, dnu už len po konkrétnu vec.
+const cap = capMin(settings.cap, Date.now());
+const capLeft = cap - mins(todayMs(records, Date.now()));
+const capped = capLeft <= 0;
+$('cap').textContent = t(capped ? 'cap_hit' : 'cap_left', { c: cap, l: capLeft });
+$('cap').classList.toggle('hot', capped);
+const allowed = (r) => !capped || r.id === 'find';
+
 const ICONS = {
   find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
   work: '<path d="M3 5.5c3-1.4 6-1.4 9 .5v14c-3-1.9-6-1.9-9-.5zM21 5.5c-3-1.4-6-1.4-9 .5v14c3-1.9 6-1.9 9-.5z"/>',
@@ -75,13 +83,14 @@ settings.reasons.forEach((r, i) => {
   card.querySelector('.wait').textContent = `${r.waitS} s`;
   card.querySelector('.wait').ariaLabel = t('wait_aria', { s: r.waitS });
   if (r.focus) card.querySelector('.meta').prepend(Object.assign(document.createElement('span'), { className: 'tag', textContent: t('focus_tag') }));
+  card.disabled = !allowed(r);
   card.onclick = () => pick(r);
   $('reasons').append(card);
 });
 
 addEventListener('keydown', (e) => {
   const r = settings.reasons[e.key - 1];
-  if (!r || $('s-why').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!r || !allowed(r) || $('s-why').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault(); // inak by sa číslica napísala do poľa s poznámkou
   pick(r);
 });
