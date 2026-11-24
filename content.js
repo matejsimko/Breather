@@ -1,9 +1,12 @@
 // Beží na každej stránke, na nesledovaných hneď končí.
 // Na sledovaných: hlási čas, po vypršaní ukáže check-in a na YouTube vie schovať feed.
 (async () => {
+  if (globalThis.nadych) return; // background ho môže vložiť znova, beží len raz
+  globalThis.nadych = true;
   let { settings } = await chrome.storage.local.get('settings');
   const host = location.hostname;
   if (!settings?.sites.some((d) => host === d || host.endsWith('.' + d))) return;
+  chrome.runtime.onMessage.addListener((m, _, reply) => m.type === 'ping' && reply(true));
 
   const root = document.documentElement;
   let overlay = null;

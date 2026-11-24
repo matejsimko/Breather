@@ -1,4 +1,4 @@
-// Skúška na živom YouTube (sieť, ~4 min, bez zvuku): node tests/youtube.mjs "$PWD" [noperm]
+// Skúška na živom YouTube (sieť, ~4 min, bez zvuku): node tests/youtube.mjs "$PWD"
 // Sledovaná stránka je youtube.com, profil je dočasný a po skončení zmizne.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, cpSync, readFileSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,6 @@ import { join } from 'node:path';
 const EXT = mkdtempSync(join(tmpdir(), 'nadych-ext-'));
 cpSync(process.argv[2], EXT, { recursive: true, filter: (src) => !/\/(\.git|\.claude|tests|node_modules)(\/|$)/.test(src) });
 const manifest = JSON.parse(readFileSync(join(EXT, 'manifest.json'), 'utf8'));
-if (process.argv[3] !== 'noperm') manifest.host_permissions = ['*://*.youtube.com/*', '*://youtube.com/*'];
 writeFileSync(join(EXT, 'manifest.json'), JSON.stringify(manifest));
 const SITE = 'http://localhost:4173/tests/';
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
@@ -47,7 +46,6 @@ let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? '  → ' + detail : ''}`); if (!ok) failed++; };
 const evalG = async (s, expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }, s)).result?.value;
 const shot = async (s, name) => { const { data } = await send('Page.captureScreenshot', { format: 'png' }, s); writeFileSync(join(tmpdir(), 'nadych-' + name) + '.png', Buffer.from(data, 'base64')); };
-const NOPERM = process.argv[3] === 'noperm';
 const YT = 'https://www.youtube.com/';
 const VIDEO = 'https://www.youtube.com/watch?v=jNQXAC9IVRw';
 const t0 = Date.now();
@@ -112,17 +110,6 @@ try {
   const A = await tab(YT);
   await sleep(2500);
   check('youtube.com → brána', await isGate(A.s), await href(A.s));
-  if (NOPERM) {
-    const has = await evalIn(A.s, `chrome.permissions.contains({ origins: ['*://youtube.com/*', '*://*.youtube.com/*'] })`);
-    check('bez povolenia: brána vie, že prístup chýba', has === false);
-    check('správa sync odpovie', JSON.stringify(await evalIn(A.s, `chrome.runtime.sendMessage({ type: 'sync' })`)) === '{}');
-    await evalIn(A.s, `document.querySelectorAll('.reason')[3].click()`);
-    await sleep(2500);
-    await evalG(A.s, `document.querySelector('#budgets button').click()`);
-    await sleep(3000);
-    log('po kliknutí na minúty bez povolenia: ' + await href(A.s));
-    chrome.kill(); process.exit(failed ? 1 : 0);
-  }
   await passGate(A.s, 0, 'jedno video');
   await sleep(4000);
   check('po bráne som na YouTube', !(await isGate(A.s)), await href(A.s));
@@ -286,6 +273,18 @@ try {
   await sleep(16000);
   const r4 = await rec();
   check('po >10 min pauze → brána, pauza sa do času nezapočíta', (await isGate(C.s)) && r4.usedMs < 60e3, `${await href(C.s)} used=${Math.round(r4.usedMs/1000)} s`);
+
+  // --- 11: karta bez skriptu (napr. otvorená pred reloadom rozšírenia) ho do 30 s dostane späť
+  await passGate(C.s, 3);
+  await sleep(4000);
+  await bg(`chrome.scripting.unregisterContentScripts({ ids: ['nadych'] })`);
+  await tab(VIDEO);
+  await sleep(3000);
+  const alive = () => bg(`chrome.tabs.query({ url: '*://www.youtube.com/watch*' }).then(([t]) => chrome.tabs.sendMessage(t.id, { type: 'ping' }).catch(() => false))`);
+  const fresh = await alive();
+  let healed = false;
+  for (let i = 0; i < 40 && !healed; i++) { await sleep(1000); healed = (await alive()) === true; }
+  check('karta bez skriptu ho do 30 s dostane späť', healed, 'hneď po otvorení: ' + fresh);
 } catch (e) {
   check('skúška dobehla', false, e.stack);
 } finally {

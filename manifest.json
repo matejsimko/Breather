@@ -6,9 +6,10 @@
   "permissions": [
     "storage",
     "webNavigation",
-    "scripting"
+    "scripting",
+    "alarms"
   ],
-  "optional_host_permissions": [
+  "host_permissions": [
     "*://*/*"
   ],
   "background": {

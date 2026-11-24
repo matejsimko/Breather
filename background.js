@@ -22,7 +22,25 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   if (!settings) await saveSettings(await getSettings());
   if (reason === 'install') chrome.tabs.create({ url: 'welcome.html' });
   syncScripts();
+  startHeal();
 });
+chrome.runtime.onStartup.addListener(startHeal);
+
+// Karta otvorená pred reloadom rozšírenia (alebo kde skript inak nebeží) by nemala limit.
+// Každých 30 s sa ozveme každej sledovanej karte; ktorá neodpovie, dostane content.js znova.
+function startHeal() {
+  chrome.alarms.create('heal', { periodInMinutes: 0.5 });
+  heal();
+}
+chrome.alarms.onAlarm.addListener((a) => a.name === 'heal' && heal());
+async function heal() {
+  const { sites } = await getSettings();
+  const tabs = await chrome.tabs.query({ url: sites.flatMap(originsFor) });
+  for (const tab of tabs) {
+    const alive = await chrome.tabs.sendMessage(tab.id, { type: 'ping' }).catch(() => false);
+    if (!alive) chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] }).catch(console.error);
+  }
+}
 
 // content.js beží len na pridaných stránkach, ku ktorým používateľ povolil prístup.
 // Bez povolenia brána funguje (stačí webNavigation), len sa nemeria čas a nepríde check-in.
