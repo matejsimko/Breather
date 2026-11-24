@@ -53,6 +53,26 @@
   let lastSent = 0;
   let exact;
 
+  // Zostávajúci čas v rohu. Medzi tiknutiami sa odpočítava lokálne, klikať cezeň sa dá.
+  const pill = document.createElement('div');
+  pill.setAttribute('data-nadych-left', '');
+  const pillShadow = pill.attachShadow({ mode: 'closed' });
+  pillShadow.innerHTML = `<style>
+      div { position: fixed; left: 16px; bottom: 16px; z-index: 2147483646; pointer-events: none;
+        padding: 6px 12px; border-radius: 999px; background: rgb(12 12 14 / .82); color: #7be0b0;
+        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+        font: 700 14px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+      .low { color: #ff6b3d; }
+    </style><div></div>`;
+  const pillText = pillShadow.querySelector('div');
+  let deadline = 0;
+  const paint = () => {
+    const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    pillText.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    pillText.classList.toggle('low', s < 60);
+  };
+  setInterval(() => deadline && active() && paint(), 1000);
+
   // Pri odchode zo stránky sa karta „skryje“: to tiknutie nesmie hodiť bránu do novej stránky.
   let leaving = false;
   addEventListener('pagehide', () => { leaving = true; });
@@ -70,6 +90,11 @@
     lastSent = Date.now();
     root.toggleAttribute('data-nadych-focus', !!r.focus);
     clearTimeout(exact);
+    if (r.state === 'ok' || r.state === 'expired') {
+      deadline = Date.now() + Math.max(0, r.leftMs);
+      paint();
+      if (!pill.isConnected) root.append(pill);
+    }
     if (r.state === 'ok') {
       if (overlay && !overlay.busy) closeOverlay(false);
       // presne na konci limitu, nie až pri ďalšom 15 s tiknutí

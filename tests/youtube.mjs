@@ -106,6 +106,21 @@ try {
       video: v ? (v.paused ? 'paused' : 'playing') : 'none', fs: !!document.fullscreenElement, vis: document.visibilityState };
   })()`);
 
+  const nodes = async (s) => {
+    const { root } = await send('DOM.getDocument', { depth: -1, pierce: true }, s);
+    const out = [];
+    const text = (n) => (n.nodeValue ?? '') + (n.children ?? []).map(text).join('');
+    const walk = (n) => { out.push({ n, text: text(n) }); for (const c of [...(n.children || []), ...(n.shadowRoots || [])]) walk(c); };
+    walk(root);
+    return out;
+  };
+  const pillText = async (s) => {
+    const host = (await nodes(s)).find(({ n }) => n.attributes?.includes('data-nadych-left'))?.n;
+    const div = host?.shadowRoots?.[0]?.children?.find((c) => c.nodeName === 'DIV');
+    const t = (n) => (n.nodeValue ?? '') + (n.children ?? []).map(t).join('');
+    return div && t(div);
+  };
+
   // --- 1: brána a povolenie
   const A = await tab(YT);
   await sleep(2500);
@@ -113,6 +128,9 @@ try {
   await passGate(A.s, 0, 'jedno video');
   await sleep(4000);
   check('po bráne som na YouTube', !(await isGate(A.s)), await href(A.s));
+  const p1 = await pillText(A.s);
+  check('v rohu je vidieť zostávajúci čas (limit 1 min)', /^0:[0-5]\d$|^1:00$/.test(p1 ?? ''), p1);
+  await shot(A.s, 'e6-zostava');
   let st = await ytState(A.s);
   check('domov: režim bez feedu zapnutý, mriežka skrytá', st.focus && st.grid.startsWith('0/'), JSON.stringify(st));
   await shot(A.s, 'e1-domov');
@@ -144,14 +162,6 @@ try {
   log(`vizibilita A=${(await ytState(A.s)).vis} B=${(await ytState(B.s)).vis}`);
 
   // Tlačidlá a texty v zatvorenom shadow DOM check-inu (CDP ho vidí cez pierce).
-  const nodes = async (s) => {
-    const { root } = await send('DOM.getDocument', { depth: -1, pierce: true }, s);
-    const out = [];
-    const text = (n) => (n.nodeValue ?? '') + (n.children ?? []).map(text).join('');
-    const walk = (n) => { out.push({ n, text: text(n) }); for (const c of [...(n.children || []), ...(n.shadowRoots || [])]) walk(c); };
-    walk(root);
-    return out;
-  };
   const button = async (s, test) => (await nodes(s)).find(({ n, text }) => n.nodeName === 'BUTTON' && test(text.trim()))?.n;
   const visible = async (s, n) => !!n && (await send('DOM.getBoxModel', { nodeId: n.nodeId }, s).then(() => true, () => false));
   const click = async (s, test) => {
@@ -214,6 +224,8 @@ try {
   const r3 = await rec();
   check('check-in zmizne a video ide ďalej', !st.overlay && st.video === 'playing', JSON.stringify(st));
   check('predĺženie: +5 min od teraz, ext=1', r3.ext === 1 && r3.extMin === 5 && Math.abs(r3.budgetMs - before - 5 * 60e3) < 20e3, `ext=${r3.ext} extMin=${r3.extMin} zostáva=${((r3.budgetMs - r3.usedMs)/60e3).toFixed(1)} min`);
+  const p2 = await pillText(A.s);
+  check('po predĺžení ukazuje roh nový čas (~5 min)', /^(4:[45]\d|5:00)$/.test(p2 ?? ''), p2);
   await send('Target.activateTarget', { targetId: B.targetId });
   await sleep(2500);
   check('predĺženie v karte A zavrie check-in aj v karte B', !(await ytState(B.s)).overlay, JSON.stringify(await ytState(B.s)));
@@ -270,7 +282,8 @@ try {
   await sleep(4000);
   check('nová relácia po bráne', !(await isGate(C.s)), await href(C.s));
   await setRec(`{ lastBeat: Date.now() - 11 * 60e3 }`, (r) => r.lastBeat < Date.now() - 10 * 60e3);
-  await sleep(16000);
+  await send('Target.activateTarget', { targetId: C.targetId }); // tiká len karta vpredu
+  for (let i = 0; i < 20 && !(await isGate(C.s)); i++) await sleep(1000);
   const r4 = await rec();
   check('po >10 min pauze → brána, pauza sa do času nezapočíta', (await isGate(C.s)) && r4.usedMs < 60e3, `${await href(C.s)} used=${Math.round(r4.usedMs/1000)} s`);
 
