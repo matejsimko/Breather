@@ -52,15 +52,21 @@
   }
 
   beat();
-  const timer = setInterval(() => document.visibilityState === 'visible' && beat(), 15000);
+  // Obraz v obraze beží aj zo skrytej karty, preto sa počíta tiež.
+  const timer = setInterval(() => (document.visibilityState === 'visible' || document.pictureInPictureElement) && beat(), 15000);
   document.addEventListener('visibilitychange', () => beat(document.visibilityState === 'visible'));
 
   // Kým je check-in hore, klávesové skratky stránky (napr. K = prehrať) nefungujú.
   addEventListener('keydown', (e) => overlay && e.stopImmediatePropagation(), true);
+  // Ani mediálne klávesy či slúchadlá nesmú video pod check-inom rozbehnúť.
+  document.addEventListener('play', (e) => overlay && e.target.pause(), true);
 
   function checkIn(r) {
     const paused = [...document.querySelectorAll('video')].filter((v) => !v.paused);
     paused.forEach((v) => v.pause());
+    // Vo fullscreene a v obraze v obraze by check-in nebolo vidieť.
+    document.exitFullscreen?.().catch(() => {});
+    document.exitPictureInPicture?.().catch(() => {});
 
     overlay = document.createElement('div');
     const shadow = overlay.attachShadow({ mode: 'closed' });

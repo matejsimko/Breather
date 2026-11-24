@@ -14,7 +14,7 @@ writeFileSync(join(EXT, 'manifest.json'), JSON.stringify(manifest));
 const SITE = 'http://localhost:4173/tests/';
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
   '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
-  '--no-first-run', '--no-default-browser-check',
+  '--no-first-run', '--no-default-browser-check', '--mute-audio',
   '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'nadych-e2e-')), 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
 
