@@ -196,6 +196,11 @@ $('done').onclick = async () => {
   win();
 };
 
+// Bez prístupu sa nemeria čas: musí to byť vidieť, inak limit ticho neplatí.
+if (!hasAccess) {
+  $('no-access').textContent = t('no_access', { d: site });
+  $('no-access').hidden = false;
+}
 for (const m of settings.budgets) {
   const b = document.createElement('button');
   b.className = 'budget';

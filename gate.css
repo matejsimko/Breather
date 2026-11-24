@@ -238,6 +238,7 @@ blockquote { font: 800 clamp(2rem, 5vw, 3.5rem)/1.03 var(--display); letter-spac
   color: var(--muted);
 }
 .else .budgets { margin-left: 0.4rem; }
+.no-access { flex-basis: 100%; margin: 0.75rem 0 0; color: var(--hot); font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
   @keyframes step-in { from { opacity: 0; } }

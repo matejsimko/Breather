@@ -62,6 +62,7 @@ try {
   const welcome = (await send('Target.getTargets')).targetInfos.find((x) => x.url.endsWith('/welcome.html'));
   check('po inštalácii sa otvorí úvodné nastavenie', !!welcome);
   check('bez povolenia (youtube.com) sa skript na stránky neregistruje', (await storage(`chrome.scripting.getRegisteredContentScripts().then(s => s.length)`)) === 0);
+  check('bez povolenia svieti na ikone výkričník', (await storage(`chrome.action.getBadgeText({})`)) === '!');
 
   await storage(`chrome.storage.local.get('settings').then(({settings}) => {
     settings.sites = ['localhost'];
@@ -71,6 +72,7 @@ try {
   await sleep(500);
   const scripts = await storage(`chrome.scripting.getRegisteredContentScripts().then(s => s.map(x => [...x.matches].sort().join(' ')))`);
   check('po pridaní povolenej stránky sa skript zaregistruje len pre ňu', scripts.length === 1 && scripts[0] === '*://*.localhost/* *://localhost/*', JSON.stringify(scripts));
+  check('s povolením výkričník zmizne', (await storage(`chrome.action.getBadgeText({})`)) === '');
 
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const page = await attach(targetId);

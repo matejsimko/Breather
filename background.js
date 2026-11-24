@@ -24,7 +24,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   syncScripts();
   startHeal();
 });
-chrome.runtime.onStartup.addListener(startHeal);
+chrome.runtime.onStartup.addListener(() => { syncScripts(); startHeal(); });
 
 // Karta otvorená pred reloadom rozšírenia (alebo kde skript inak nebeží) by nemala limit.
 // Každých 30 s sa ozveme každej sledovanej karte; ktorá neodpovie, dostane content.js znova.
@@ -48,9 +48,15 @@ let queue = Promise.resolve();
 function syncScripts() {
   queue = queue.then(async () => {
     const granted = [];
+    const missing = [];
     for (const site of (await getSettings()).sites) {
       if (await chrome.permissions.contains({ origins: originsFor(site) })) granted.push(...originsFor(site));
+      else missing.push(site);
     }
+    // Výkričník na ikone: bez prístupu limit ticho neplatí.
+    chrome.action.setBadgeBackgroundColor({ color: '#ff6b3d' });
+    chrome.action.setBadgeText({ text: missing.length ? '!' : '' });
+    chrome.action.setTitle({ title: missing.length ? `Nádych nemá prístup k: ${missing.join(', ')}` : 'Nádych' });
     await chrome.scripting.unregisterContentScripts({ ids: ['nadych'] }).catch(() => {});
     if (granted.length) {
       await chrome.scripting.registerContentScripts([

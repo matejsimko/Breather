@@ -72,6 +72,8 @@
     pillText.classList.toggle('low', s < 60);
   };
   setInterval(() => deadline && active() && paint(), 1000);
+  // Vo fullscreene je vidieť len fullscreen prvok, tak odpočet ide s ním.
+  document.addEventListener('fullscreenchange', () => pill.isConnected && (document.fullscreenElement ?? root).append(pill));
 
   // Pri odchode zo stránky sa karta „skryje“: to tiknutie nesmie hodiť bránu do novej stránky.
   let leaving = false;
@@ -93,7 +95,7 @@
     if (r.state === 'ok' || r.state === 'expired') {
       deadline = Date.now() + Math.max(0, r.leftMs);
       paint();
-      if (!pill.isConnected) root.append(pill);
+      if (!pill.isConnected) (document.fullscreenElement ?? root).append(pill);
     }
     if (r.state === 'ok') {
       if (overlay && !overlay.busy) closeOverlay(false);

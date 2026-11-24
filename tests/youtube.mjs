@@ -264,8 +264,14 @@ try {
   await passGate(C.s, 2);
   await sleep(4000);
   check('relácia „jem“', !(await isGate(C.s)), await href(C.s));
+  const fsReq = await evalG(C.s, `document.querySelector('ytd-app').requestFullscreen().then(() => 'ok', (e) => 'err ' + e.message)`);
+  await sleep(1500);
+  const inFs = await evalIn(C.s, `({ fs: !!document.fullscreenElement, pill: !!document.fullscreenElement?.querySelector(':scope > [data-nadych-left]') })`);
+  check('vo fullscreene je odpočet vidieť', inFs.fs && inFs.pill, JSON.stringify({ fsReq, ...inFs }));
+  await shot(C.s, 'e7-fullscreen');
   await setRec(`{ usedMs: r.budgetMs }`);
   check('vypršané → check-in', await waitOverlay(C.s, 20));
+  check('check-in vyhodí z fullscreenu', (await ytState(C.s)).fs === false, JSON.stringify(await ytState(C.s)));
   await click(C.s, MORE);
   await sleep(300);
   const alt = await button(C.s, (x) => x.startsWith('Radšej:') || x.startsWith('Instead:'));
