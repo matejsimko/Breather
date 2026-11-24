@@ -1,7 +1,7 @@
 // Beží na každej stránke, na nesledovaných hneď končí.
 // Na sledovaných: hlási čas, po vypršaní ukáže check-in a na YouTube vie schovať feed.
 (async () => {
-  const { settings } = await chrome.storage.local.get('settings');
+  let { settings } = await chrome.storage.local.get('settings');
   const host = location.hostname;
   if (!settings?.sites.some((d) => host === d || host.endsWith('.' + d))) return;
 
@@ -12,13 +12,19 @@
   const T = {
     sk: {
       expired: 'Čas vypršal.', here: 'Si tu už {u} min.', said: 'Povedal si <b>{p} min</b>.',
-      ext: ' Pridal si si už <b>{e}×</b>.', note: 'Hľadal si: „{n}“. Máš to?',
-      end: 'Končím', more: 'Ešte 5 min', breathe: 'Nadýchni sa… {s} s',
+      ext: ' Predlžoval si <b>{e}×</b>.', note: 'Hľadal si: „{n}“. Máš to?',
+      end: 'Končím', more: 'Pokračovať', end_rather: 'Radšej končím',
+      rather: 'Radšej: {a}', today: 'Dnes už {t} min na týchto stránkach.',
+      promise: 'Sľub {p} min. Realita {u} min.', breathe: 'Nadýchni sa. Pomaly vydýchni.',
+      how_long: 'Na koľko?', next_wait: 'Ďalšie predĺženie: {s} s čakania.', min: 'min',
     },
     en: {
       expired: 'Time’s up.', here: 'You’ve been here {u} min.', said: 'You said <b>{p} min</b>.',
       ext: ' You’ve extended <b>{e}×</b>.', note: 'You were looking for “{n}”. Got it?',
-      end: 'I’m done', more: '5 more min', breathe: 'Breathe in… {s} s',
+      end: 'I’m done', more: 'Keep going', end_rather: 'Actually, I’m done',
+      rather: 'Instead: {a}', today: '{t} min on these sites today.',
+      promise: 'Promised {p} min. Reality {u} min.', breathe: 'Breathe in. Slowly out.',
+      how_long: 'How long?', next_wait: 'Next extension: {s} s wait.', min: 'min',
     },
   };
   const lang = settings.lang ?? (/^(sk|cs)/i.test(navigator.language) ? 'sk' : 'en');
@@ -38,37 +44,69 @@
     root.append(style);
   }
 
-  // resume = karta sa práve vrátila do popredia, čas mimo nej sa nepočíta
+  // Čas beží, kým je karta vpredu, v obraze v obraze alebo kým v nej niečo hrá (aj na pozadí).
+  const active = () => document.visibilityState === 'visible' || !!document.pictureInPictureElement
+    || [...document.querySelectorAll('video, audio')].some((m) => !m.paused);
+  let lastSent = 0;
+  let exact;
+
+  // Pri odchode zo stránky sa karta „skryje“: to tiknutie nesmie hodiť bránu do novej stránky.
+  let leaving = false;
+  addEventListener('pagehide', () => { leaving = true; });
+  addEventListener('pageshow', () => { leaving = false; });
+
   async function beat(resume = false) {
-    if (overlay) return;
+    if (leaving) return;
     let r;
     try {
-      r = await chrome.runtime.sendMessage({ type: 'beat', resume });
+      // Kým visí check-in, len sa pýtame na stav: čas sa nepočíta, ale predĺženie z inej karty ho zavrie.
+      r = await chrome.runtime.sendMessage({ type: overlay ? 'peek' : 'beat', resume });
     } catch {
       return clearInterval(timer); // rozšírenie sa medzitým reloadlo
     }
+    lastSent = Date.now();
     root.toggleAttribute('data-nadych-focus', !!r.focus);
-    if (r.state === 'expired') checkIn(r);
+    clearTimeout(exact);
+    if (r.state === 'ok') {
+      if (overlay && !overlay.busy) closeOverlay(false);
+      // presne na konci limitu, nie až pri ďalšom 15 s tiknutí
+      if (r.leftMs < 15000) exact = setTimeout(() => active() && beat(), r.leftMs + 250);
+    }
+    if (r.state === 'expired' && !overlay) checkIn(r);
   }
 
   beat();
-  // Obraz v obraze beží aj zo skrytej karty, preto sa počíta tiež.
-  const timer = setInterval(() => (document.visibilityState === 'visible' || document.pictureInPictureElement) && beat(), 15000);
-  document.addEventListener('visibilitychange', () => beat(document.visibilityState === 'visible'));
+  const timer = setInterval(() => active() && beat(), 15000);
+  // Návrat do karty po dlhšej dobe bez tiknutia: čas mimo nej sa nepočíta.
+  document.addEventListener('visibilitychange', () => {
+    beat(document.visibilityState === 'visible' && Date.now() - lastSent > 15000);
+  });
 
-  // Kým je check-in hore, klávesové skratky stránky (napr. K = prehrať) nefungujú.
-  addEventListener('keydown', (e) => overlay && e.stopImmediatePropagation(), true);
+  // Kým je check-in hore, klávesové skratky stránky (napr. K = prehrať) nefungujú, naše tlačidlá áno.
+  addEventListener('keydown', (e) => overlay && !e.composedPath().includes(overlay) && e.stopImmediatePropagation(), true);
   // Ani mediálne klávesy či slúchadlá nesmú video pod check-inom rozbehnúť.
   document.addEventListener('play', (e) => overlay && e.target.pause(), true);
 
-  function checkIn(r) {
-    const paused = [...document.querySelectorAll('video')].filter((v) => !v.paused);
-    paused.forEach((v) => v.pause());
+  function closeOverlay(resumeVideo) {
+    const o = overlay;
+    overlay = null; // až potom play, inak by ho strážca vyššie hneď zastavil
+    o.remove();
+    if (resumeVideo) o.paused.forEach((v) => v.play());
+  }
+
+  async function checkIn(r) {
+    overlay = document.createElement('div');
+    overlay.setAttribute('data-nadych-checkin', '');
+    overlay.paused = [...document.querySelectorAll('video, audio')].filter((v) => !v.paused);
+    overlay.paused.forEach((v) => v.pause());
     // Vo fullscreene a v obraze v obraze by check-in nebolo vidieť.
     document.exitFullscreen?.().catch(() => {});
     document.exitPictureInPicture?.().catch(() => {});
 
-    overlay = document.createElement('div');
+    ({ settings } = await chrome.storage.local.get('settings'));
+    const reason = settings.reasons.find((x) => x.id === r.reasonId);
+    const alts = (reason?.alts ?? []).filter((a) => a.label);
+
     const shadow = overlay.attachShadow({ mode: 'closed' });
     shadow.innerHTML = `
       <style>
@@ -82,63 +120,124 @@
           animation: in .35s ease both;
         }
         @keyframes in { from { opacity: 0 } }
+        @media (prefers-reduced-motion: reduce) { .back { animation: none } }
         @media (prefers-reduced-transparency: reduce) { .back { background: #0c0c0e; backdrop-filter: none } }
         .box { width: min(640px, 100%); text-align: center; }
+        [hidden] { display: none !important; }
         h1 { margin: 0; font-size: clamp(44px, 7vw, 76px); font-weight: 800; line-height: .98; letter-spacing: -.03em; }
         h1 span { display: block; }
-        h1 .hot { color: #ff6b3d; }
+        .hot { color: #ff6b3d; }
         p { margin: 20px 0 0; font-size: 20px; color: #9b9ba5; }
         b { color: #f6f4ef; }
+        .count { font-size: clamp(110px, 18vw, 180px); font-weight: 800; line-height: 1; letter-spacing: -.04em; color: #7be0b0; font-variant-numeric: tabular-nums; }
+        .count small { font-size: .3em; letter-spacing: 0; margin-left: .1em; }
+        #line { min-height: 2lh; font-size: 22px; color: #f6f4ef; }
         .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 40px; }
+        .row + .row { margin-top: 16px; }
         button {
           font: inherit; font-weight: 600; color: inherit; cursor: pointer;
           padding: 13px 24px; border-radius: 999px; border: 1px solid #2e2e36; background: #17171b;
         }
         button:active { transform: scale(.97); }
         button:focus-visible { outline: 2px solid #7be0b0; outline-offset: 3px; }
-        button:disabled { cursor: default; color: #9b9ba5; }
         .primary { background: #7be0b0; border-color: #7be0b0; color: #06281a; font-weight: 700; font-size: 19px; padding: 15px 30px; }
+        .alt { border-color: #7be0b0; color: #7be0b0; }
+        .min { min-width: 76px; padding: 10px 16px; color: #9b9ba5; font-size: 15px; }
+        .min b { display: block; font-size: 24px; line-height: 1.1; }
       </style>
       <div class="back" role="dialog" aria-modal="true">
         <div class="box">
-          <h1><span class="top"></span><span class="hot"></span></h1>
-          <p id="said"></p>
-          <p id="note" hidden></p>
+          <section id="ask">
+            <h1><span id="top"></span><span class="hot" id="here"></span></h1>
+            <p id="said"></p>
+            <p id="note" hidden></p>
+          </section>
+          <section id="wait" hidden>
+            <div class="count" aria-live="off"><span id="count"></span><small>s</small></div>
+            <p id="line" aria-live="polite"></p>
+            <div class="row" id="alts"></div>
+          </section>
+          <section id="pick" hidden>
+            <h1 id="how"></h1>
+            <p id="next"></p>
+            <div class="row" id="mins"></div>
+          </section>
           <div class="row">
             <button class="primary" id="end"></button>
             <button id="more"></button>
           </div>
         </div>
       </div>`;
-    const $ = (sel) => shadow.querySelector(sel);
-    $('h1 .top').textContent = t('expired');
-    $('h1 .hot').textContent = t('here', { u: r.usedMin });
-    $('#end').textContent = t('end');
-    $('#more').textContent = t('more');
-    $('#said').innerHTML = t('said', { p: r.plannedMin }) + (r.ext ? t('ext', { e: r.ext }) : '');
+    const $ = (sel) => shadow.getElementById(sel);
+    const show = (id) => ['ask', 'wait', 'pick'].forEach((s) => { $(s).hidden = s !== id; });
+
+    $('top').textContent = t('expired');
+    $('here').textContent = t('here', { u: r.usedMin });
+    $('said').innerHTML = t('said', { p: r.plannedMin }) + (r.ext ? t('ext', { e: r.ext }) : '');
     if (r.note) {
-      $('#note').textContent = t('note', { n: r.note });
-      $('#note').hidden = false;
+      $('note').textContent = t('note', { n: r.note });
+      $('note').hidden = false;
+    }
+    $('end').textContent = t('end');
+    $('more').textContent = t('more');
+
+    // Koniec: alternatíva s odkazom otvorí odkaz v tejto karte, inak sa karta zavrie.
+    const end = (go) => chrome.runtime.sendMessage({ type: 'end', go });
+    $('end').onclick = () => end();
+    for (const a of alts) {
+      const b = document.createElement('button');
+      b.className = 'alt';
+      b.textContent = t('rather', { a: a.label });
+      b.onclick = () => end(a.url);
+      $('alts').append(b);
     }
 
-    $('#end').onclick = () => chrome.runtime.sendMessage({ type: 'end' });
-
-    // Pridanie času stojí jeden pomalý nádych.
-    $('#more').onclick = () => {
-      let left = 10;
-      $('#more').disabled = true;
-      const tick = async () => {
-        $('#more').textContent = t('breathe', { s: left });
-        if (left-- > 0) return setTimeout(tick, 1000);
-        await chrome.runtime.sendMessage({ type: 'extend' });
-        overlay.remove();
-        overlay = null;
-        paused.forEach((v) => v.play());
+    // Pokračovanie: najprv čakanie (podľa dôvodu, s každým predĺžením dlhšie), potom nový čas.
+    $('more').onclick = () => {
+      overlay.busy = true;
+      $('more').hidden = true;
+      $('end').textContent = t('end_rather');
+      show('wait');
+      const lines = [
+        t('breathe'),
+        ...(settings.why ? [`„${settings.why}“`] : []),
+        ...alts.map((a) => t('rather', { a: a.label })),
+        t('promise', { p: r.plannedMin, u: r.usedMin }),
+        ...(r.todayMin ? [t('today', { t: r.todayMin })] : []),
+      ];
+      let left = r.waitS;
+      let n = 0;
+      const tick = () => {
+        $('count').textContent = left;
+        if (n % 5 === 0) $('line').textContent = lines[(n / 5) % lines.length];
+        if (left <= 0) return pick();
+        // Odpočet beží, len keď sa naň pozeráš.
+        if (document.visibilityState === 'visible') { left--; n++; }
+        setTimeout(tick, 1000);
       };
       tick();
     };
 
+    function pick() {
+      show('pick');
+      $('how').textContent = t('how_long');
+      $('next').textContent = t('next_wait', { s: r.nextWaitS });
+      $('end').textContent = t('end');
+      for (const m of settings.budgets) {
+        const b = document.createElement('button');
+        b.className = 'min';
+        b.innerHTML = `<b>${m}</b>${t('min')}`;
+        b.onclick = async () => {
+          await chrome.runtime.sendMessage({ type: 'extend', min: m });
+          closeOverlay(true);
+          beat();
+        };
+        $('mins').append(b);
+      }
+      $('end').focus();
+    }
+
     root.append(overlay);
-    $('#end').focus();
+    $('end').focus();
   }
 })();

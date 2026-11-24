@@ -64,6 +64,9 @@ export function sessionState(rec, now) {
   return rec.usedMs >= rec.budgetMs ? 'expired' : 'ok';
 }
 
+// Predĺženie stojí čakanie podľa dôvodu (s úmyslom krátko, z nudy dlho) a každé ďalšie je dlhšie.
+export const extendWait = (rec, ext) => (rec.waitS ?? 30) * (ext + 1);
+
 // Delta je zhora ohraničená, takže viac kariet naraz ani výpadok čas nenafúknu.
 export function applyBeat(rec, now) {
   rec.usedMs += Math.min(now - rec.lastBeat, BEAT_MS + 5000);

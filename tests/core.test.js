@@ -103,3 +103,11 @@ test('defaults: dôvody v jazyku, neznámy jazyk je angličtina', () => {
   assert.equal(defaults('de').reasons[0].label, 'Looking for one specific thing');
   assert.equal(defaults('sk').reasons.length, 4);
 });
+
+test('extendWait: čakanie podľa dôvodu, každé predĺženie dlhšie', async () => {
+  const { extendWait } = await import('../core.js');
+  assert.equal(extendWait({ waitS: 10 }, 0), 10);
+  assert.equal(extendWait({ waitS: 10 }, 1), 20);
+  assert.equal(extendWait({ waitS: 60 }, 2), 180);
+  assert.equal(extendWait({}, 0), 30);
+});

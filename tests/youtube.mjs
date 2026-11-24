@@ -65,12 +65,19 @@ try {
   const bg = (expr) => evalIn(swS, expr);
   await bg(`chrome.storage.local.get('settings').then(({settings}) => {
     settings.sites = ['youtube.com']; settings.budgets = [1, 5];
-    settings.reasons[0].waitS = 1; settings.reasons[3].waitS = 1;
+    settings.reasons[0].waitS = 3; settings.reasons[2].waitS = 1; settings.reasons[2].alts = [{ label: 'Prednášky', url: 'https://prednasky.hamper.dev/' }]; settings.reasons[3].waitS = 1;
     return chrome.storage.local.set({ settings });
   })`);
   await sleep(800);
   const rec = () => bg(`chrome.storage.local.get(null).then(all => Object.values(all).filter(r => r.outcome === 'entered').sort((a,b) => b.t - a.t)[0])`);
-  const setRec = (patch) => bg(`chrome.storage.local.get(null).then(all => { const r = Object.values(all).filter(r => r.outcome === 'entered').sort((a,b) => b.t - a.t)[0]; return chrome.storage.local.set({ ['v:' + r.id]: { ...r, ...${patch} } }); })`);
+  // Test zapisuje mimo rozšírenia, takže sa môže zraziť s tiknutím z karty: zápis zopakujeme, kým nedrží.
+  const setRec = async (patch, holds = (r, want) => r.usedMs >= want) => {
+    for (let i = 0; i < 5; i++) {
+      const want = await bg(`chrome.storage.local.get(null).then(async all => { const r = Object.values(all).filter(r => r.outcome === 'entered').sort((a,b) => b.t - a.t)[0]; const n = { ...r, ...${patch} }; await chrome.storage.local.set({ ['v:' + r.id]: n }); return n.usedMs; })`);
+      await sleep(1500);
+      if (holds(await rec(), want)) return;
+    }
+  };
 
   const tab = async (url = 'about:blank') => {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
@@ -97,7 +104,7 @@ try {
     return { url: location.pathname + location.search, focus: document.documentElement.hasAttribute('data-nadych-focus'),
       grid: shown('ytd-browse[page-subtype="home"] ytd-rich-grid-renderer'), related: shown('#related'),
       shorts: shown('ytd-guide-entry-renderer:has(a[title="Shorts"]), ytd-mini-guide-entry-renderer:has(a[title="Shorts"])'),
-      overlay: document.documentElement.lastElementChild.tagName === 'DIV' && !document.documentElement.lastElementChild.id,
+      overlay: !!document.querySelector('html > [data-nadych-checkin]'),
       video: v ? (v.paused ? 'paused' : 'playing') : 'none', fs: !!document.fullscreenElement, vis: document.visibilityState };
   })()`);
 
@@ -149,73 +156,101 @@ try {
   check('dve karty naraz: čas sa nepočíta dvakrát', gained <= wall + 2000, `${Math.round(gained/1000)} s za ${Math.round(wall/1000)} s`);
   log(`vizibilita A=${(await ytState(A.s)).vis} B=${(await ytState(B.s)).vis}`);
 
+  // Tlačidlá a texty v zatvorenom shadow DOM check-inu (CDP ho vidí cez pierce).
+  const nodes = async (s) => {
+    const { root } = await send('DOM.getDocument', { depth: -1, pierce: true }, s);
+    const out = [];
+    const text = (n) => (n.nodeValue ?? '') + (n.children ?? []).map(text).join('');
+    const walk = (n) => { out.push({ n, text: text(n) }); for (const c of [...(n.children || []), ...(n.shadowRoots || [])]) walk(c); };
+    walk(root);
+    return out;
+  };
+  const button = async (s, test) => (await nodes(s)).find(({ n, text }) => n.nodeName === 'BUTTON' && test(text.trim()))?.n;
+  const visible = async (s, n) => !!n && (await send('DOM.getBoxModel', { nodeId: n.nodeId }, s).then(() => true, () => false));
+  const click = async (s, test) => {
+    const b = await button(s, test);
+    if (!b || !(await visible(s, b))) return false;
+    const { model } = await send('DOM.getBoxModel', { nodeId: b.nodeId }, s);
+    const [x1, y1, , , x3, y3] = model.content;
+    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: (x1 + x3) / 2, y: (y1 + y3) / 2, button: 'left', clickCount: 1 }, s);
+    return true;
+  };
+  const countText = async (s) => (await nodes(s)).find(({ n }) => n.nodeName === 'DIV' && n.attributes?.[0] === 'class' && n.attributes?.[1] === 'count')?.text;
+  const waitOverlay = async (s, max = 20) => { for (let i = 0; i < max; i++) { if ((await ytState(s)).overlay) return true; await sleep(1000); } return false; };
+  const MORE = (x) => x === 'Pokračovať' || x === 'Keep going';
+  const END = (x) => x === 'Končím' || x === 'I’m done';
+  const END_RATHER = (x) => x === 'Radšej končím' || x === 'Actually, I’m done';
+  const MIN = (m) => (x) => x === `${m}min`;
+
   // --- 4: fullscreen v karte A, potom reálne vypršanie 1 min
   await send('Target.activateTarget', { targetId: A.targetId });
   await evalG(A.s, `document.querySelector('#movie_player')?.requestFullscreen().then(() => 'ok', e => e.message)`);
   await evalIn(A.s, `document.querySelector('video')?.play()`).catch(() => {});
-  await sleep(1000);
-  log('fullscreen: ' + JSON.stringify(await ytState(A.s)));
-  for (let i = 0; i < 12; i++) { await sleep(5000); if ((await ytState(A.s)).overlay) break; }
+  for (let i = 0; i < 60; i++) { await sleep(1000); if ((await ytState(A.s)).overlay) break; }
   st = await ytState(A.s);
   const r2 = await rec();
-  log(`check-in po ${Math.round((Date.now() - r2.t) / 1000)} s od vstupu, usedMs=${Math.round(r2.usedMs/1000)} s`);
-  await shot(A.s, 'e3-checkin-fullscreen');
+  log(`check-in po ${Math.round((Date.now() - r2.t) / 1000)} s od vstupu, usedMs=${(r2.usedMs/1000).toFixed(1)} s`);
+  await shot(A.s, 'e3-checkin');
   check('po 1 min príde check-in', st.overlay, JSON.stringify(st));
+  check('check-in príde presne (nie o 15 s neskôr)', r2.usedMs >= 60e3 && r2.usedMs < 62e3, `${(r2.usedMs/1000).toFixed(1)} s nameraných`);
   check('check-in zastaví video', st.video === 'paused', st.video);
-  const top = await evalIn(A.s, `(() => { const e = document.elementFromPoint(innerWidth/2, innerHeight/2); return e === document.documentElement.lastElementChild ? 'overlay' : (e?.tagName + (e?.id ? '#' + e.id : '')); })()`);
-  check('vo fullscreene je check-in naozaj vidieť', top === 'overlay', `navrchu: ${top}, fs=${st.fs}`);
+  const top = await evalIn(A.s, `(() => { const e = document.elementFromPoint(innerWidth/2, innerHeight/2); return e?.matches?.('[data-nadych-checkin]') ? 'overlay' : (e?.tagName + (e?.id ? '#' + e.id : '')); })()`);
+  check('check-in je navrchu', top === 'overlay', `navrchu: ${top}, fs=${st.fs}`);
 
   // --- 5: pustiť video pod check-inom (mediálny kláves)
   await evalIn(A.s, `document.querySelector('video').play()`).catch(() => {});
   await sleep(1500);
   check('video sa pod check-inom nedá rozbehnúť', (await ytState(A.s)).video === 'paused', (await ytState(A.s)).video);
 
-  // --- 6: Ešte 5 min
-  await evalIn(A.s, `document.fullscreenElement && document.exitFullscreen()`).catch(() => {});
-  await sleep(16000);
-  await shot(A.s, 'e4-checkin');
-  const bHidden = await ytState(B.s);
-  log('karta B na pozadí: ' + JSON.stringify({ vis: bHidden.vis, overlay: bHidden.overlay }));
+  // --- 6: karta na pozadí
+  log('karta B na pozadí: ' + JSON.stringify({ vis: (await ytState(B.s)).vis, overlay: (await ytState(B.s)).overlay }));
   await send('Target.activateTarget', { targetId: B.targetId });
-  await sleep(2000);
-  check('karta na pozadí dostane check-in hneď po prepnutí', (await ytState(B.s)).overlay, JSON.stringify(await ytState(B.s)));
+  check('karta na pozadí dostane check-in hneď po prepnutí', await waitOverlay(B.s, 5), JSON.stringify(await ytState(B.s)));
   await send('Target.activateTarget', { targetId: A.targetId });
   await sleep(500);
-  await evalIn(A.s, `(() => { const o = document.documentElement.lastElementChild; return 'closed'; })()`);
-  // shadow je closed, klikneme súradnicami: tlačidlo „Ešte 5 min“ je vpravo od „Končím“
-  const clickText = async (s, text) => {
-    const { root } = await send('DOM.getDocument', { depth: -1, pierce: true }, s);
-    const find = (n) => { if (n.nodeName === 'BUTTON' && n.children?.some((c) => c.nodeValue?.includes(text))) return n; for (const c of [...(n.children || []), ...(n.shadowRoots || [])]) { const f = find(c); if (f) return f; } return null; };
-    const b = find(root);
-    if (!b) return false;
-    const { model } = await send('DOM.getBoxModel', { nodeId: b.nodeId }, s);
-    const [x1, y1, , , x3, y3] = model.content;
-    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: (x1 + x3) / 2, y: (y1 + y3) / 2, button: 'left', clickCount: 1 }, s);
-    return true;
-  };
-  check('tlačidlo „Ešte 5 min“ sa dá stlačiť', await clickText(A.s, 'Ešte 5 min') || await clickText(A.s, '5 more'));
-  await sleep(12500);
+
+  // --- 7: Pokračovať → čakanie podľa dôvodu → výber času
+  check('„Pokračovať“ sa dá stlačiť', await click(A.s, MORE));
+  await sleep(1200);
+  const c1 = await countText(A.s);
+  check('pred pokračovaním je odpočet (dôvod „konkrétna vec“ = 3 s)', /^[123]s$/.test(c1 ?? ''), c1);
+  await shot(A.s, 'e4-cakanie');
+  check('počas odpočtu ešte nejde vybrať čas', !(await visible(A.s, await button(A.s, MIN(5)))));
+  check('počas odpočtu sa dá skončiť', await visible(A.s, await button(A.s, END_RATHER)));
+  await sleep(3500);
+  await shot(A.s, 'e5-kolko');
+  check('po odpočte príde „Na koľko?“ s časmi', await visible(A.s, await button(A.s, MIN(5))));
+  const before = (await rec()).usedMs;
+  check('výber 5 min', await click(A.s, MIN(5)));
+  await sleep(2500);
   st = await ytState(A.s);
   const r3 = await rec();
-  check('po 10 s nádychu check-in zmizne a video ide ďalej', !st.overlay && st.video === 'playing', JSON.stringify(st));
-  check('predĺženie: +5 min a ext=1', r3.ext === 1 && r3.budgetMs === 6 * 60e3, `ext=${r3.ext} budget=${r3.budgetMs/60e3} min`);
-  await sleep(16000);
-  check('druhá karta po predĺžení (v inej karte) pokračuje', !(await ytState(B.s)).overlay || 'zostal', JSON.stringify(await ytState(B.s)));
+  check('check-in zmizne a video ide ďalej', !st.overlay && st.video === 'playing', JSON.stringify(st));
+  check('predĺženie: +5 min od teraz, ext=1', r3.ext === 1 && r3.extMin === 5 && Math.abs(r3.budgetMs - before - 5 * 60e3) < 20e3, `ext=${r3.ext} extMin=${r3.extMin} zostáva=${((r3.budgetMs - r3.usedMs)/60e3).toFixed(1)} min`);
+  await send('Target.activateTarget', { targetId: B.targetId });
+  await sleep(2500);
+  check('predĺženie v karte A zavrie check-in aj v karte B', !(await ytState(B.s)).overlay, JSON.stringify(await ytState(B.s)));
+  await send('Target.activateTarget', { targetId: A.targetId });
 
-  // --- 7: Končím
+  // --- 8: druhé predĺženie je dlhšie, potom „Radšej končím“
   await setRec(`{ usedMs: r.budgetMs }`);
-  await sleep(16000);
-  check('znova vypršané → check-in', (await ytState(A.s)).overlay);
+  const ok2 = await waitOverlay(A.s, 20);
+  check('znova vypršané → check-in', ok2, JSON.stringify({ a: await ytState(A.s), rec: await rec(), html: await evalIn(A.s, `[...document.documentElement.children].map(e => e.tagName + (e.attributes.length ? '[' + [...e.attributes].map(a => a.name).join(',') + ']' : '')).join(' ')`) }));
+  await click(A.s, MORE);
+  await sleep(300);
+  const c2 = await countText(A.s);
+  check('druhé predĺženie čaká dvakrát dlhšie (6 s)', /^[56]s$/.test(c2 ?? ''), c2);
   const targetsBefore = (await send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page').length;
-  await clickText(A.s, 'Končím') || await clickText(A.s, 'I’m done');
+  await click(A.s, END_RATHER);
   await sleep(1500);
   const targetsAfter = (await send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page').length;
-  check('„Končím“ zavrie kartu', targetsAfter === targetsBefore - 1, `${targetsBefore} → ${targetsAfter}`);
+  check('„Radšej končím“ zavrie kartu', targetsAfter === targetsBefore - 1, `${targetsBefore} → ${targetsAfter}`);
   check('relácia je ukončená', (await rec()).ended === true);
-  await sleep(16000);
-  check('ostatná karta po „Končím“ skončí na bráne', await isGate(B.s), await href(B.s));
+  await send('Target.activateTarget', { targetId: B.targetId });
+  await sleep(3000);
+  check('ostatná karta po konci skončí na bráne', await isGate(B.s), await href(B.s));
 
-  // --- 8: youtu.be skratka, music.youtube.com, m.youtube.com
+  // --- 9a: youtu.be skratka, music.youtube.com, m.youtube.com
   const C = await tab('https://youtu.be/jNQXAC9IVRw');
   await sleep(6000);
   check('youtu.be odkaz skončí na bráne', await isGate(C.s), await href(C.s));
@@ -226,11 +261,28 @@ try {
   await sleep(2500);
   check('m.youtube.com → brána', await isGate(C.s), await href(C.s));
 
-  // --- 9: dlhá pauza (uspatý notebook) uprostred relácie
+  // --- 9b: jedlo → vypršanie → alternatíva s odkazom
+  await passGate(C.s, 2);
+  await sleep(4000);
+  check('relácia „jem“', !(await isGate(C.s)), await href(C.s));
+  await setRec(`{ usedMs: r.budgetMs }`);
+  check('vypršané → check-in', await waitOverlay(C.s, 20));
+  await click(C.s, MORE);
+  await sleep(300);
+  const alt = await button(C.s, (x) => x.startsWith('Radšej:') || x.startsWith('Instead:'));
+  check('počas čakania ponúkne alternatívu', !!alt, alt && (await nodes(C.s)).find((x) => x.n === alt)?.text);
+  await click(C.s, (x) => x.startsWith('Radšej:') || x.startsWith('Instead:'));
+  await sleep(3000);
+  check('alternatíva s odkazom otvorí odkaz namiesto YouTube', (await href(C.s)).includes('hamper.dev'), await href(C.s));
+  check('a relácia je ukončená', (await rec()).ended === true);
+
+  // --- 10: dlhá pauza (uspatý notebook) uprostred relácie
+  await send('Page.navigate', { url: YT }, C.s);
+  await sleep(2500);
   await passGate(C.s, 3);
   await sleep(4000);
   check('nová relácia po bráne', !(await isGate(C.s)), await href(C.s));
-  await setRec(`{ lastBeat: Date.now() - 11 * 60e3 }`);
+  await setRec(`{ lastBeat: Date.now() - 11 * 60e3 }`, (r) => r.lastBeat < Date.now() - 10 * 60e3);
   await sleep(16000);
   const r4 = await rec();
   check('po >10 min pauze → brána, pauza sa do času nezapočíta', (await isGate(C.s)) && r4.usedMs < 60e3, `${await href(C.s)} used=${Math.round(r4.usedMs/1000)} s`);

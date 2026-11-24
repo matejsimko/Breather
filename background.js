@@ -1,7 +1,13 @@
-import { matchSite, lastEntered, sessionState, applyBeat, originsFor } from './core.js';
+import { matchSite, lastEntered, sessionState, applyBeat, originsFor, extendWait } from './core.js';
 import { getSettings, saveSettings, getRecords, putRecord } from './store.js';
 
 const gateUrl = (url) => chrome.runtime.getURL('gate.html') + '?to=' + encodeURIComponent(url);
+
+async function todayMin(now) {
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const ms = (await getRecords()).filter((r) => r.t >= midnight).reduce((sum, r) => sum + (r.usedMs || 0), 0);
+  return Math.round(ms / 60e3);
+}
 
 async function stateFor(url) {
   const site = matchSite(url, (await getSettings()).sites);
@@ -49,8 +55,13 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (d) => {
   if (s && s.state !== 'ok') chrome.tabs.update(d.tabId, { url: gateUrl(d.url) });
 });
 
+// Správy z viacerých kariet spracúvame po jednej: čítanie a zápis záznamu sa nesmú prekrývať,
+// inak by tiknutie z jednej karty prepísalo predĺženie z druhej.
+let lock = Promise.resolve();
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  handle(msg, sender).then(reply);
+  const run = lock.then(() => handle(msg, sender));
+  lock = run.catch(console.error);
+  run.then(reply, () => reply({ state: 'off' }));
   return true;
 });
 
@@ -68,33 +79,42 @@ async function handle(msg, sender) {
   if (msg.type === 'end') {
     rec.ended = true;
     await putRecord(rec);
-    chrome.tabs.remove(sender.tab.id);
+    // alternatíva s odkazom (napr. prednášky) sa otvorí v tej istej karte
+    if (msg.go) chrome.tabs.update(sender.tab.id, { url: msg.go });
+    else chrome.tabs.remove(sender.tab.id);
     return {};
   }
   if (msg.type === 'extend') {
-    rec.budgetMs += 5 * 60e3;
+    rec.budgetMs = rec.usedMs + msg.min * 60e3;
     rec.ext += 1;
+    rec.extMin = (rec.extMin ?? 0) + msg.min;
     rec.lastBeat = now;
     await putRecord(rec);
     return { state: 'ok' };
   }
 
-  // msg.type === 'beat'
+  // msg.type === 'beat' (počíta čas) alebo 'peek' (len stav, kým visí check-in)
   if (s.state === 'gate') {
     chrome.tabs.update(sender.tab.id, { url: gateUrl(sender.url) });
     return { state: 'gate' };
   }
-  if (s.state === 'ok') {
+  if (s.state === 'ok' && msg.type === 'beat') {
     if (msg.resume) rec.lastBeat = now; // čas, keď karta nebola v popredí, sa nepočíta
     else applyBeat(rec, now);
     await putRecord(rec);
   }
+  const state = sessionState(rec, now);
   return {
-    state: sessionState(rec, now),
+    state,
+    leftMs: rec.budgetMs - rec.usedMs,
     focus: rec.focus,
     note: rec.note,
     ext: rec.ext,
     plannedMin: rec.plannedMin,
     usedMin: Math.round(rec.usedMs / 60e3),
+    reasonId: rec.reasonId,
+    waitS: extendWait(rec, rec.ext),
+    nextWaitS: extendWait(rec, rec.ext + 1),
+    todayMin: state === 'expired' ? await todayMin(now) : 0,
   };
 }
