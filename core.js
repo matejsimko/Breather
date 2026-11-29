@@ -9,7 +9,7 @@ const REASONS = {
     work: 'Treba mi to do školy alebo práce',
     food: 'Jem a chcem si k tomu niečo pustiť',
     bored: 'Nudím sa, chcem dopamín',
-    foodAlts: [{ label: 'Prednášky do školy', url: 'https://prednasky.hamper.dev/' }],
+    foodAlts: [{ label: 'Prednáška alebo podcast' }],
     boredAlts: ['5 drepov', '5 klikov', '10 strán knihy'],
   },
   en: {

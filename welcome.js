@@ -1,4 +1,4 @@
-import { defaults, normalizeSite, originsFor } from './core.js';
+import { defaults, normalizeSite, originsFor, localDate } from './core.js';
 import { getSettings, saveSettings } from './store.js';
 import { translator, translatePage } from './i18n.js';
 
@@ -58,17 +58,52 @@ $('sites-next').onclick = () => {
   });
 };
 
-// Krok 2: tvoja veta
+// Nápady sú len štart: klik ich vloží do poľa a prepíšeš si ich.
+const idea = (text, onPick) => Object.assign(document.createElement('button'), { type: 'button', className: 'pick', textContent: text, onclick: onPick });
+
+// Krok 2: tvoja veta (povinná, bez nej by brána nemala čím osloviť)
 $('why').value = settings.why;
+for (const text of t('w_why_ideas')) {
+  $('why-ideas').append(idea(text, () => { $('why').value = text; $('why').focus(); }));
+}
 $('why-form').onsubmit = async (e) => {
   e.preventDefault();
   settings.why = $('why').value.trim();
   await saveSettings(settings);
-  show('s-visual');
+  show('s-alts');
+  document.querySelector('.alt-in').focus();
 };
-$('why-skip').onclick = () => show('s-visual');
 
-// Krok 3: týpek alebo kamera
+// Krok 3: vlastné alternatívy, ponúkne ich brána aj check-in pri dôvode „nudím sa“
+const altInputs = [...document.querySelectorAll('.alt-in')];
+const bored = settings.reasons.find((r) => r.id === 'bored');
+for (const text of t('w_alt_ideas')) {
+  $('alt-ideas').append(idea(text, () => {
+    const empty = altInputs.find((x) => !x.value.trim()) ?? altInputs.at(-1);
+    empty.value = text;
+    empty.focus();
+  }));
+}
+$('alts-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const alts = altInputs.map((x) => x.value.trim()).filter(Boolean);
+  $('alts-one').hidden = alts.length > 0;
+  if (!alts.length) return;
+  bored.alts = alts.map((label) => ({ label }));
+  await saveSettings(settings);
+  show('s-cap');
+};
+
+// Krok 4: denný strop, klesá odo dneška
+for (const m of [60, 120, 180]) {
+  $('caps').append(idea(`${m / 60} h`, async () => {
+    settings.cap = { ...settings.cap, startMin: m, since: localDate(Date.now()) };
+    await saveSettings(settings);
+    show('s-visual');
+  }));
+}
+
+// Krok 5: týpek alebo kamera
 for (const option of document.querySelectorAll('.option')) {
   option.onclick = async () => {
     const visual = option.dataset.visual;
@@ -86,7 +121,7 @@ for (const option of document.querySelectorAll('.option')) {
   };
 }
 
-// Krok 4: hotovo
+// Krok 6: hotovo
 function done() {
   const site = settings.sites[0];
   $('done-lead').textContent = t('w_done_lead', { d: site });

@@ -2,6 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "pack": "rm -rf dist && mkdir dist && zip -qr dist/nadych.zip manifest.json NAVOD.md *.js *.html *.css icons"
   }
 }

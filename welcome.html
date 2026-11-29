@@ -33,12 +33,31 @@
       <h1 data-i18n="w_why_title"></h1>
       <p class="lead" data-i18n="w_why_hint"></p>
       <form id="why-form">
-        <input id="why" maxlength="140" autocomplete="off" data-i18n-ph="why_ph" data-i18n-aria="w_why_title">
-        <div class="actions">
-          <button class="btn primary" data-i18n="next"></button>
-          <button class="btn" type="button" id="why-skip" data-i18n="skip"></button>
-        </div>
+        <input id="why" required minlength="8" maxlength="140" autocomplete="off" data-i18n-ph="why_ph" data-i18n-aria="w_why_title">
+        <p class="hint" data-i18n="w_ideas"></p>
+        <div class="picks ideas" id="why-ideas"></div>
+        <div class="actions"><button class="btn primary" data-i18n="next"></button></div>
       </form>
+    </section>
+
+    <section class="step" id="s-alts" hidden>
+      <h1 data-i18n="w_alts_title"></h1>
+      <p class="lead" data-i18n="w_alts_hint"></p>
+      <form id="alts-form">
+        <input class="alt-in" maxlength="40" autocomplete="off" data-i18n-aria="w_alts_title">
+        <input class="alt-in" maxlength="40" autocomplete="off" data-i18n-aria="w_alts_title">
+        <input class="alt-in" maxlength="40" autocomplete="off" data-i18n-aria="w_alts_title">
+        <p class="hint" data-i18n="w_ideas_tap"></p>
+        <div class="picks ideas" id="alt-ideas"></div>
+        <p class="hint hot" id="alts-one" data-i18n="w_alts_one" hidden></p>
+        <div class="actions"><button class="btn primary" data-i18n="next"></button></div>
+      </form>
+    </section>
+
+    <section class="step" id="s-cap" hidden>
+      <h1 data-i18n="w_cap_title"></h1>
+      <p class="lead" data-i18n="w_cap_hint"></p>
+      <div class="picks" id="caps"></div>
     </section>
 
     <section class="step" id="s-visual" hidden>
