@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nádych</title>
+  <title>Breather</title>
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
-  <nav><a href="#prehlad" data-i18n="nav_overview"></a><a href="#nastavenia" data-i18n="nav_settings"></a></nav>
+  <nav><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#7be0b0"/><path d="M7.5 17c2.2-6.5 6-6.5 8.5-1s6.3 5.5 8.5-1" fill="none" stroke="#06281a" stroke-width="3.4" stroke-linecap="round"/></svg>Breather</div><a href="#prehlad" data-i18n="nav_overview"></a><a href="#nastavenia" data-i18n="nav_settings"></a></nav>
 
   <main>
     <section id="prehlad">
@@ -56,8 +56,10 @@
       <div class="card">
         <h3 data-i18n="lang_title"></h3>
         <div class="seg" role="radiogroup" data-i18n-aria="lang_title">
-          <label><input type="radio" name="lang" value="sk">Slovenčina</label>
           <label><input type="radio" name="lang" value="en">English</label>
+          <label><input type="radio" name="lang" value="sk">Slovenčina</label>
+          <label><input type="radio" name="lang" value="cs">Čeština</label>
+          <label><input type="radio" name="lang" value="de">Deutsch</label>
         </div>
         <p class="muted small-note" data-i18n="lang_note"></p>
       </div>

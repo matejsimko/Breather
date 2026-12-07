@@ -100,7 +100,9 @@ test('originsFor: doména aj subdomény', () => {
 
 test('defaults: dôvody v jazyku, neznámy jazyk je angličtina', () => {
   assert.equal(defaults('sk').reasons[3].label, 'Nudím sa, chcem dopamín');
-  assert.equal(defaults('de').reasons[0].label, 'Looking for one specific thing');
+  assert.equal(defaults('cs').reasons[3].label, 'Nudím se, chci dopamin');
+  assert.equal(defaults('de').reasons[1].label, 'Ich brauche es für Schule oder Arbeit');
+  assert.equal(defaults('fr').reasons[0].label, 'Looking for one specific thing');
   assert.equal(defaults('sk').reasons.length, 4);
 });
 

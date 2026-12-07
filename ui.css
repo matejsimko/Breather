@@ -63,3 +63,7 @@ a.btn { display: inline-block; color: inherit; text-decoration: none; }
 }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.small { padding: 0.5rem 1rem; font-size: 0.9375rem; }
+
+/* Logo: vlna dychu v kruhu, rovnaká ako ikona rozšírenia. */
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; font: 800 1.25rem/1 var(--display); letter-spacing: -0.02em; }
+.brand svg { width: 1.75rem; height: 1.75rem; }

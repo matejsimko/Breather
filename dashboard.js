@@ -107,7 +107,7 @@ function download(name, text, type) {
   h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }).click();
 }
 
-$('json').onclick = () => download('nadych-zaloha.json', JSON.stringify({ settings, records }, null, 2), 'application/json');
+$('json').onclick = () => download('breather-backup.json', JSON.stringify({ settings, records }, null, 2), 'application/json');
 
 $('csv').onclick = () => {
   const cell = (v) => `"${String(v ?? '').replaceAll('"', '""')}"`;
@@ -118,7 +118,7 @@ $('csv').onclick = () => {
     r.plannedMin, r.usedMs == null ? '' : Math.round(r.usedMs / 60e3), r.ext,
     r.alt?.label, r.alt ? t(r.alt.done ? 'yes' : 'no') : '', r.note,
   ]);
-  download('nadych-data.csv', [head, ...rows].map((row) => row.map(cell).join(',')).join('\n'), 'text/csv');
+  download('breather-data.csv', [head, ...rows].map((row) => row.map(cell).join(',')).join('\n'), 'text/csv');
 };
 
 // ---------- Nastavenia ----------

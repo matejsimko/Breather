@@ -1,5 +1,6 @@
 import { matchSite, lastEntered, sessionState, applyBeat, originsFor, extendWait, capMin, todayMs, localDate } from './core.js';
 import { getSettings, saveSettings, getRecords, putRecord } from './store.js';
+import { translator } from './i18n.js';
 
 const gateUrl = (url) => chrome.runtime.getURL('gate.html') + '?to=' + encodeURIComponent(url);
 
@@ -46,14 +47,15 @@ function syncScripts() {
   queue = queue.then(async () => {
     const granted = [];
     const missing = [];
-    for (const site of (await getSettings()).sites) {
+    const settings = await getSettings();
+    for (const site of settings.sites) {
       if (await chrome.permissions.contains({ origins: originsFor(site) })) granted.push(...originsFor(site));
       else missing.push(site);
     }
     // Výkričník na ikone: bez prístupu limit ticho neplatí.
     chrome.action.setBadgeBackgroundColor({ color: '#ff6b3d' });
     chrome.action.setBadgeText({ text: missing.length ? '!' : '' });
-    chrome.action.setTitle({ title: missing.length ? `Nádych nemá prístup k: ${missing.join(', ')}` : 'Nádych' });
+    chrome.action.setTitle({ title: missing.length ? translator(settings.lang)('badge_missing', { d: missing.join(', ') }) : 'Breather' });
     await chrome.scripting.unregisterContentScripts({ ids: ['nadych'] }).catch(() => {});
     if (granted.length) {
       await chrome.scripting.registerContentScripts([
@@ -118,7 +120,23 @@ async function handle(msg, sender) {
     return { state: 'ok' };
   }
 
+  // Dopozerať a zavrieť: táto karta ide bez limitu, kým video neskončí (potom pošle 'end').
+  if (msg.type === 'finish') {
+    rec.finishTab = sender.tab.id;
+    rec.lastBeat = now;
+    await putRecord(rec);
+    return { state: 'finish' };
+  }
+
   // msg.type === 'beat' (počíta čas) alebo 'peek' (len stav, kým visí check-in)
+  if (s.state !== 'gate' && rec.finishTab === sender.tab.id) {
+    if (msg.type === 'beat') {
+      if (msg.resume) rec.lastBeat = now;
+      else applyBeat(rec, now);
+      await putRecord(rec);
+    }
+    return { state: 'finish', focus: rec.focus };
+  }
   if (s.state === 'gate') {
     chrome.tabs.update(sender.tab.id, { url: gateUrl(sender.url) });
     return { state: 'gate' };

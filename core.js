@@ -20,6 +20,22 @@ const REASONS = {
     foodAlts: [{ label: 'A lecture or a podcast' }],
     boredAlts: ['5 squats', '5 push-ups', '10 pages of a book'],
   },
+  cs: {
+    find: 'Jdu pro jednu konkrétní věc',
+    work: 'Potřebuju to do školy nebo práce',
+    food: 'Jím a chci si k tomu něco pustit',
+    bored: 'Nudím se, chci dopamin',
+    foodAlts: [{ label: 'Přednáška nebo podcast' }],
+    boredAlts: ['5 dřepů', '5 kliků', '10 stran knížky'],
+  },
+  de: {
+    find: 'Ich suche eine bestimmte Sache',
+    work: 'Ich brauche es für Schule oder Arbeit',
+    food: 'Ich esse und will nebenbei was schauen',
+    bored: 'Mir ist langweilig, ich will Dopamin',
+    foodAlts: [{ label: 'Eine Vorlesung oder ein Podcast' }],
+    boredAlts: ['5 Kniebeugen', '5 Liegestütze', '10 Seiten lesen'],
+  },
 };
 
 export function defaults(lang) {

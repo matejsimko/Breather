@@ -4,6 +4,7 @@ main { width: min(54rem, 100%); margin: 0 auto; }
 section { padding: 3rem 0; }
 
 nav { display: flex; justify-content: flex-end; gap: 1.5rem; width: min(54rem, 100%); margin: 0 auto; }
+nav .brand { margin-right: auto; }
 nav a { color: var(--muted); text-decoration: none; font-weight: 600; }
 nav a:hover { color: var(--text); }
 

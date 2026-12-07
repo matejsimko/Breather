@@ -1,4 +1,5 @@
 .lang { position: fixed; top: 1.25rem; right: 1.5rem; }
+body > .brand { position: fixed; top: 1.5rem; left: 1.5rem; }
 .seg { display: inline-flex; gap: 0.25rem; padding: 0.25rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
 .seg label { padding: 0.35rem 0.85rem; border-radius: 999px; font-weight: 700; font-size: 0.875rem; color: var(--muted); cursor: pointer; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }

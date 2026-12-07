@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Nádych",
-  "version": "1.1.0",
-  "description": "Pred rozptyľujúcou stránkou sa ťa opýta prečo, nechá ťa dýchať a ponúkne niečo lepšie.",
+  "name": "Breather",
+  "version": "1.3.0",
+  "description": "__MSG_description__",
+  "default_locale": "en",
   "permissions": [
     "storage",
     "webNavigation",
@@ -17,7 +18,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Nádych",
+    "default_title": "Breather",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

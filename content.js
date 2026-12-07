@@ -22,6 +22,7 @@
       how_long: 'Na koľko?', next_wait: 'Ďalšie predĺženie: {s} s čakania.', min: 'min',
       capped: 'Dnešný strop je minutý.', capped_here: '{t} z {c} min.',
       capped_said: 'Ďalej už len po konkrétnu vec. Zajtra je strop o kúsok nižšie.',
+      finish: 'Dopozerať a zavrieť', finish_min: 'Dopozerať ({m} min) a zavrieť',
     },
     en: {
       expired: 'Time’s up.', here: 'You’ve been here {u} min.', said: 'You said <b>{p} min</b>.',
@@ -32,9 +33,32 @@
       how_long: 'How long?', next_wait: 'Next extension: {s} s wait.', min: 'min',
       capped: 'Daily cap reached.', capped_here: '{t} of {c} min.',
       capped_said: 'From here, only for one specific thing. Tomorrow’s cap is a bit lower.',
+      finish: 'Finish video, then close', finish_min: 'Finish video ({m} min), then close',
+    },
+    cs: {
+      expired: 'Čas vypršel.', here: 'Jsi tu už {u} min.', said: 'Řekl jsi <b>{p} min</b>.',
+      ext: ' Prodlužoval jsi <b>{e}×</b>.', note: 'Hledal jsi: „{n}“. Máš to?',
+      end: 'Končím', more: 'Pokračovat', end_rather: 'Radši končím',
+      rather: 'Radši: {a}', today: 'Dnes už {t} min na těchto stránkách.',
+      promise: 'Slib {p} min. Realita {u} min.', breathe: 'Nadechni se. Pomalu vydechni.',
+      how_long: 'Na jak dlouho?', next_wait: 'Další prodloužení: {s} s čekání.', min: 'min',
+      capped: 'Denní strop je vyčerpaný.', capped_here: '{t} z {c} min.',
+      capped_said: 'Dál už jen pro konkrétní věc. Zítra je strop o kousek níž.',
+      finish: 'Dokoukat a zavřít', finish_min: 'Dokoukat ({m} min) a zavřít',
+    },
+    de: {
+      expired: 'Zeit ist um.', here: 'Du bist schon {u} min hier.', said: 'Du hast <b>{p} min</b> gesagt.',
+      ext: ' Verlängert hast du <b>{e}×</b>.', note: 'Du hast „{n}“ gesucht. Gefunden?',
+      end: 'Ich hör auf', more: 'Weitermachen', end_rather: 'Doch aufhören',
+      rather: 'Lieber: {a}', today: 'Heute schon {t} min auf diesen Seiten.',
+      promise: 'Versprochen {p} min. Realität {u} min.', breathe: 'Einatmen. Langsam ausatmen.',
+      how_long: 'Wie lange?', next_wait: 'Nächste Verlängerung: {s} s warten.', min: 'min',
+      capped: 'Tageslimit erreicht.', capped_here: '{t} von {c} min.',
+      capped_said: 'Ab jetzt nur noch für eine bestimmte Sache. Morgen ist das Limit etwas niedriger.',
+      finish: 'Zu Ende schauen, dann schließen', finish_min: 'Zu Ende schauen ({m} min), dann schließen',
     },
   };
-  const lang = settings.lang ?? (/^(sk|cs)/i.test(navigator.language) ? 'sk' : 'en');
+  const lang = settings.lang ?? (Object.keys(T).find((l) => navigator.language.toLowerCase().startsWith(l)) ?? 'en');
   const t = (key, vars = {}) => (T[lang] ?? T.en)[key].replace(/\{(\w+)\}/g, (_, k) => vars[k]);
 
   if (host.endsWith('youtube.com')) {
@@ -73,6 +97,20 @@
   let lastSent = 0;
   let exact;
 
+  // Dopozerať a zavrieť: limit pre toto jedno video neplatí, po jeho konci sa karta zavrie.
+  // Prechod na iné video (alebo inú stránku) v tejto karte ju zavrie tiež.
+  const mainVideo = () => document.querySelector('video.html5-main-video')
+    ?? [...document.querySelectorAll('video')].sort((a, b) => (b.duration || 0) - (a.duration || 0))[0];
+  const videoKey = () => new URLSearchParams(location.search).get('v') ?? location.pathname;
+  const videoLeftS = (v) => (v.duration - v.currentTime) / (v.playbackRate || 1);
+  const adShowing = () => !!document.querySelector('.ad-showing'); // reklama hrá v tom istom <video>
+  let finishing = null; // kľúč dopozeraného videa
+  const finishNow = () => {
+    finishing = null;
+    chrome.runtime.sendMessage({ type: 'end' }).catch(() => {});
+  };
+  document.addEventListener('ended', (e) => finishing && e.target === mainVideo() && !adShowing() && finishNow(), true);
+
   // Zostávajúci čas v rohu. Medzi tiknutiami sa odpočítava lokálne, klikať cezeň sa dá.
   const pill = document.createElement('div');
   pill.setAttribute('data-nadych-left', '');
@@ -87,11 +125,15 @@
   const pillText = pillShadow.querySelector('div');
   let deadline = 0;
   const paint = () => {
-    const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-    pillText.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    pillText.classList.toggle('low', s < 60);
+    const v = finishing && mainVideo(); // pri dopozeraní ukazuje, koľko zostáva z videa
+    const s = Math.max(0, Math.ceil(v ? videoLeftS(v) : (deadline - Date.now()) / 1000) || 0);
+    pillText.textContent = `${v ? '▶ ' : ''}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    pillText.classList.toggle('low', !v && s < 60);
   };
-  setInterval(() => deadline && active() && paint(), 1000);
+  setInterval(() => {
+    if (finishing && videoKey() !== finishing) return finishNow();
+    if ((deadline || finishing) && active()) paint();
+  }, 1000);
   // Vo fullscreene je vidieť len fullscreen prvok, tak odpočet ide s ním.
   document.addEventListener('fullscreenchange', () => pill.isConnected && (document.fullscreenElement ?? root).append(pill));
 
@@ -112,6 +154,8 @@
     lastSent = Date.now();
     root.toggleAttribute('data-nadych-focus', !!r.focus);
     clearTimeout(exact);
+    finishing = r.state === 'finish' ? finishing ?? videoKey() : null;
+    if (r.state === 'finish' && !pill.isConnected) (document.fullscreenElement ?? root).append(pill);
     if (r.state === 'ok' || r.state === 'expired') {
       deadline = Date.now() + Math.max(0, r.leftMs);
       paint();
@@ -214,6 +258,7 @@
           </section>
           <div class="row">
             <button class="primary" id="end"></button>
+            <button id="finish" hidden></button>
             <button id="more"></button>
           </div>
         </div>
@@ -231,6 +276,20 @@
     $('end').textContent = t('end');
     $('more').textContent = t('more');
     $('more').hidden = !!r.capped; // po strope sa nepredlžuje
+
+    // Dopozerať ide vždy (aj po strope), len pri videu s koncom (nie live).
+    const v = mainVideo();
+    if (v && Number.isFinite(v.duration) && videoLeftS(v) > 5) {
+      $('finish').hidden = false;
+      $('finish').textContent = adShowing() ? t('finish') : t('finish_min', { m: Math.ceil(videoLeftS(v) / 60) });
+      $('finish').onclick = async () => {
+        await chrome.runtime.sendMessage({ type: 'finish' });
+        finishing = videoKey();
+        closeOverlay(true);
+        v.play().catch(() => {});
+        beat();
+      };
+    }
 
     // Koniec: alternatíva s odkazom otvorí odkaz v tejto karte, inak sa karta zavrie.
     const end = (go) => chrome.runtime.sendMessage({ type: 'end', go });

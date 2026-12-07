@@ -332,6 +332,34 @@ try {
   const gateCap = await evalIn(D.s, `({ text: document.getElementById('cap').textContent, enabled: [...document.querySelectorAll('.reason')].map(b => !b.disabled) })`);
   check('brána po strope pustí len „konkrétnu vec“', JSON.stringify(gateCap.enabled) === '[true,false,false,false]', JSON.stringify(gateCap));
   await shot(D.s, 'e9-brana-strop');
+
+  // --- 14: Dopozerať a zavrieť (aj po strope): limit nepreruší video, po jeho konci sa karta zavrie
+  await send('Target.activateTarget', { targetId: D.targetId });
+  await passGate(D.s, 0, 'dopozerať');
+  await sleep(3000);
+  await send('Page.navigate', { url: VIDEO }, D.s);
+  await sleep(5000);
+  await evalIn(D.s, `(() => { const v = document.querySelector('video'); v.pause(); v.currentTime = 0; })()`);
+  await setRec(`{ usedMs: r.budgetMs }`);
+  check('vypršané počas videa → check-in', await waitOverlay(D.s, 20));
+  const FINISH = (x) => /^(Dopozerať|Finish video)/.test(x);
+  const fin = await button(D.s, FINISH);
+  check('check-in ponúkne „Dopozerať a zavrieť“ so zostávajúcim časom', await visible(D.s, fin), fin && (await nodes(D.s)).find((x) => x.n === fin)?.text);
+  await shot(D.s, 'e10-dopozerat');
+  await click(D.s, FINISH);
+  await sleep(2500);
+  st = await ytState(D.s);
+  check('po kliknutí check-in zmizne a video hrá', !st.overlay && st.video === 'playing', JSON.stringify(st));
+  check('roh ukazuje zostatok videa', /^▶ 0:[01]\d$/.test((await pillText(D.s)) ?? ''), await pillText(D.s));
+  await sleep(16000);
+  check('počas dopozerania sa check-in nevráti', !(await ytState(D.s)).overlay, JSON.stringify(await ytState(D.s)));
+  let closed = false;
+  for (let i = 0; i < 30 && !closed; i++) {
+    await sleep(1000);
+    closed = !(await send('Target.getTargets')).targetInfos.some((x) => x.targetId === D.targetId);
+  }
+  check('po konci videa sa karta sama zavrie', closed);
+  check('a relácia je ukončená', (await rec()).ended === true);
 } catch (e) {
   check('skúška dobehla', false, e.stack);
 } finally {
