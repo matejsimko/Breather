@@ -19,6 +19,13 @@ export async function getSettings() {
 
 export const saveSettings = (settings) => area.set({ settings });
 
+// Režim stránky: 'auto' sa riadi prehliadačom. Kópiu v localStorage číta theme.js pri ďalšom načítaní.
+export function applyTheme(theme = 'auto') {
+  localStorage.theme = theme;
+  if (theme === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+}
+
 // Každý záznam má vlastný kľúč, takže tiknutie času prepisuje len jeden záznam.
 export async function getRecords() {
   const all = await area.get(null);

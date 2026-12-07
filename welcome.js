@@ -1,6 +1,7 @@
 import { defaults, normalizeSite, originsFor, localDate } from './core.js';
-import { getSettings, saveSettings } from './store.js';
+import { getSettings, saveSettings, applyTheme } from './store.js';
 import { translator, translatePage } from './i18n.js';
+import { addFigure, MIRROR, breathe } from './visual.js';
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => document.querySelectorAll('.step').forEach((s) => { s.hidden = s.id !== id; });
@@ -8,6 +9,7 @@ const show = (id) => document.querySelectorAll('.step').forEach((s) => { s.hidde
 const settings = await getSettings();
 const t = translator(settings.lang);
 translatePage(t, settings.lang);
+applyTheme(settings.theme);
 
 // Jazyk: zatiaľ nič nie je prispôsobené, takže aj dôvody prepneme do nového jazyka.
 for (const radio of document.querySelectorAll('[name=lang]')) {
@@ -103,7 +105,10 @@ for (const m of [60, 120, 180]) {
   }));
 }
 
-// Krok 5: týpek alebo kamera
+// Krok 5: týpek alebo kamera, obe ako živá ukážka
+await addFigure($('prev-figure'));
+$('prev-camera').innerHTML = MIRROR;
+breathe([$('prev-figure'), $('prev-camera')]);
 for (const option of document.querySelectorAll('.option')) {
   option.onclick = async () => {
     const visual = option.dataset.visual;

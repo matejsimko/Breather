@@ -1,0 +1,81 @@
+/* Na čo sa pozeráš počas dychu: postavička alebo zrkadlo (brána aj ukážky v nastaveniach).
+   --b je 0 (vydýchnuté) až 1 (nadýchnuté), nastavuje ho visual.js. */
+.stage { --b: 0; position: relative; width: min(26rem, 50vh); margin: 0 auto; }
+.stage svg { display: block; width: 100%; height: auto; overflow: visible; }
+.stage svg * { transform-box: fill-box; transform-origin: center; }
+/* prvky s vlastným rotate() v SVG ostávajú v súradniciach obrázka */
+.stage svg [transform] { transform-box: view-box; transform-origin: 0 0; }
+
+.stage .aura { transform: scale(calc(0.76 + 0.32 * var(--b))); opacity: calc(0.5 + 0.5 * var(--b)); }
+.stage .ring { fill: none; stroke: var(--calm); stroke-width: 1.5; }
+.stage .r1 { transform: scale(calc(0.8 + 0.24 * var(--b))); opacity: calc(0.12 + 0.45 * var(--b)); }
+.stage .r2 { transform: scale(calc(0.86 + 0.16 * var(--b))); opacity: calc(0.04 + 0.22 * var(--b)); }
+/* Telo sa pomaly kolíše, s nádychom sa hrudník roztiahne, ramená a hlava idú hore. */
+.stage .body { transform-origin: 50% 100%; animation: sway 11s ease-in-out infinite; }
+@keyframes sway {
+  0%, 100% { transform: rotate(-0.8deg); }
+  50% { transform: rotate(0.8deg); }
+}
+.stage .upper { transform-origin: 50% 100%; transform: scale(calc(1 + 0.045 * var(--b)), calc(1 + 0.055 * var(--b))); }
+.stage .arms { transform: translateY(calc(-5px * var(--b))); }
+.stage .head { transform: translateY(calc(-5px * var(--b))) rotate(calc((var(--b) - 0.5) * 3deg)); }
+
+.stage .spark { fill: var(--calm); animation: rise 7s linear infinite; }
+@keyframes rise {
+  0% { transform: translateY(0); opacity: 0; }
+  20% { opacity: 0.8; }
+  100% { transform: translateY(-150px); opacity: 0; }
+}
+
+/* Kamera: veľké zrkadlové okno, okraj dýcha s tebou. */
+.stage.cam { width: min(46rem, 92vw, calc((100vh - 17rem) * 4 / 3)); }
+.stage.cam svg, .stage:not(.cam) video { display: none; }
+.stage video {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 1.75rem;
+  transform: scaleX(-1) scale(calc(0.985 + 0.015 * var(--b)));
+}
+.stage.cam::before {
+  content: '';
+  position: absolute;
+  inset: -2.5rem;
+  border-radius: 3rem;
+  background: radial-gradient(closest-side, rgb(123 224 176 / 0.28), transparent);
+  opacity: calc(0.3 + 0.7 * var(--b));
+}
+.stage.cam::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border: 3px solid var(--calm);
+  border-radius: 2.2rem;
+  box-shadow: 0 0 48px 6px rgb(123 224 176 / 0.45), inset 0 0 24px rgb(123 224 176 / 0.25);
+  opacity: calc(0.2 + 0.8 * var(--b));
+  transform: scale(calc(0.99 + 0.015 * var(--b)));
+  pointer-events: none;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .stage .body { animation: none; }
+  .stage .upper, .stage .arms, .stage .head, .stage .r1, .stage .r2, .stage.cam::after { transform: none; }
+  .stage .aura { transform: none; }
+  .stage .spark { animation: none; opacity: 0; }
+  .stage video { transform: scaleX(-1); }
+  .stage .mirror { transform: none; }
+}
+
+/* Zrkadlo v ukážke (bez kamery): silueta namiesto obrazu. */
+.stage .mirror {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 1.75rem;
+  background: linear-gradient(165deg, var(--surface-2), var(--bg));
+  transform: scale(calc(0.985 + 0.015 * var(--b)));
+}
+.stage.cam .mirror svg { display: block; position: absolute; bottom: 0; width: 100%; fill: var(--line); }

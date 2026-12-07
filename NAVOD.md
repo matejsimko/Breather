@@ -18,7 +18,7 @@ Rozšírenie pre Chrome. Keď otvoríš YouTube (alebo inú stránku, ktorú si 
 - **Dopozerať a zavrieť**: keď ti čas vyprší uprostred videa, v check-ine je tlačidlo, ktoré ťa nechá video dopozerať bez ďalších otázok. Hneď ako skončí, karta sa sama zavrie. Prechod na iné video v tej karte ju zavrie tiež.
 - **Denný strop** každý deň klesne o 15 minút, až na 30 minút. Keď ho minieš, YouTube ťa pustí už len s dôvodom „Idem po jednu konkrétnu vec“.
 - **Shorts** sú vždy skryté a automatické prehrávanie ďalšieho videa je vypnuté.
-- **Jazyk**: English, slovenčina, čeština, Deutsch. Prepneš ho v nastaveniach.
+- **Jazyk** (English, slovenčina, čeština, Deutsch) a **svetlý/tmavý režim** (predvolene podľa systému) prepneš v nastaveniach.
 - **Nastavenia a štatistiky** otvoríš kliknutím na ikonu: stránky, dôvody, čakanie, alternatívy a tvoju vetu.
 - Chrome pri štarte občas upozorní na rozšírenia v režime pre vývojárov. Je to v poriadku, nechaj ho zapnuté.
 - Všetko ostáva len v tvojom prehliadači, nič sa nikam neposiela.

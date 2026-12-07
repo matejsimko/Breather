@@ -3,6 +3,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "pack": "mkdir -p dist && rm -f dist/*.zip && zip -qr dist/breather.zip manifest.json NAVOD.md *.js *.html *.css icons _locales"
+    "pack": "mkdir -p dist && rm -f dist/*.zip && zip -qr dist/breather.zip manifest.json NAVOD.md *.js *.html *.css *.svg icons _locales"
   }
 }

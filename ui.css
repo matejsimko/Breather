@@ -1,21 +1,26 @@
-/* Spoločné základy pre bránu aj prehľad. */
+/* Spoločné základy pre bránu aj prehľad. Svetlý/tmavý režim podľa prehliadača,
+   alebo natvrdo cez data-theme (nastavuje theme.js a store.js). */
 :root {
-  color-scheme: dark;
-  --bg: #0c0c0e;
-  --surface: #17171b;
-  --surface-2: #212127;
-  --line: #2e2e36;
-  --text: #f6f4ef;
-  --muted: #9b9ba5;
-  --hot: #ff6b3d;   /* konfrontácia: čo ťa to stálo */
-  --calm: #7be0b0;  /* dych a dobré rozhodnutia */
+  color-scheme: light dark;
+  --bg: light-dark(#f4f2ec, #0c0c0e);
+  --surface: light-dark(#ffffff, #17171b);
+  --surface-2: light-dark(#e9e7e0, #212127);
+  --line: light-dark(#d6d3ca, #2e2e36);
+  --text: light-dark(#111114, #f6f4ef);
+  --muted: light-dark(#5c5c66, #9b9ba5);
+  --hot: light-dark(#cc4310, #ff6b3d);   /* konfrontácia: čo ťa to stálo */
+  --calm: #7be0b0;  /* dych a dobré rozhodnutia (plochy) */
+  --calm-text: light-dark(#13804f, #7be0b0); /* tá istá zelená ako text */
   --calm-ink: #06281a;
   --display: system-ui, -apple-system, "Segoe UI", sans-serif;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+
 @media (prefers-contrast: more) {
-  :root { --line: #6a6a75; --muted: #cfcfd6; }
+  :root { --line: light-dark(#8a8a94, #6a6a75); --muted: light-dark(#3a3a42, #cfcfd6); }
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -41,7 +46,7 @@ button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--calm); outline-offset: 3px; }
 
 .hot { color: var(--hot); }
-.calm { color: var(--calm); }
+.calm { color: var(--calm-text); }
 .muted { color: var(--muted); }
 
 .btn {
@@ -67,3 +72,47 @@ a.btn { display: inline-block; color: inherit; text-decoration: none; }
 /* Logo: vlna dychu v kruhu, rovnaká ako ikona rozšírenia. */
 .brand { display: inline-flex; align-items: center; gap: 0.5rem; font: 800 1.25rem/1 var(--display); letter-spacing: -0.02em; }
 .brand svg { width: 1.75rem; height: 1.75rem; }
+
+/* Voľba s náhľadom (postavička/zrkadlo, režim). Funguje ako tlačidlo aj ako rádio. */
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; }
+.option {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.3rem;
+  padding: 1.25rem 1rem 1.1rem;
+  border: 2px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  text-align: center;
+  cursor: pointer;
+}
+.option:hover { border-color: var(--calm); }
+.option:active { transform: scale(0.98); }
+.option input { position: absolute; opacity: 0; pointer-events: none; }
+.option:has(:focus-visible) { outline: 2px solid var(--calm); outline-offset: 3px; }
+.option:has(:checked) { border-color: var(--calm); background: color-mix(in srgb, var(--calm) 12%, var(--surface)); }
+.option:has(:checked)::after {
+  content: '✓';
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--calm);
+  color: var(--calm-ink);
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+.option b { font: 700 1.125rem/1.2 var(--display); }
+.option span { color: var(--muted); font-size: 0.875rem; line-height: 1.35; }
+.option .preview { display: grid; place-items: center; width: 100%; height: 10rem; margin-bottom: 0.6rem; }
+.option .stage { width: 10rem; }
+.option .stage.cam { width: 11.5rem; }
+.option .stage.cam::before { inset: -1rem; }
+.option .stage.cam::after { inset: -6px; border-radius: 2rem; box-shadow: 0 0 24px 2px rgb(123 224 176 / 0.4); }
+@media (prefers-reduced-motion: reduce) { .option:active { transform: none; } }

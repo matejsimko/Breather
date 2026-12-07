@@ -1,6 +1,7 @@
 import { matchSite, lastEntered, summarize, breath, originsFor, capMin, todayMs } from './core.js';
-import { getSettings, getRecords, putRecord } from './store.js';
+import { getSettings, getRecords, putRecord, applyTheme } from './store.js';
 import { translator, translatePage } from './i18n.js';
+import { addFigure } from './visual.js';
 
 const $ = (id) => document.getElementById(id);
 const mins = (ms) => Math.round(ms / 60e3);
@@ -12,6 +13,8 @@ const records = await getRecords();
 const site = matchSite(to, settings.sites);
 const t = translator(settings.lang);
 translatePage(t, settings.lang);
+applyTheme(settings.theme);
+await addFigure($('stage'));
 
 // Bez prístupu k stránke nebeží content.js: nemeria sa čas, nepríde check-in ani režim bez feedu.
 // Preto si ho vypýtame tu, pri výbere minút. request() musí ísť synchrónne z kliknutia.

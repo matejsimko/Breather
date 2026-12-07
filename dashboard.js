@@ -1,6 +1,7 @@
 import { summarize, normalizeSite, originsFor } from './core.js';
-import { getSettings, saveSettings, getRecords } from './store.js';
+import { getSettings, saveSettings, getRecords, applyTheme } from './store.js';
 import { translator, translatePage } from './i18n.js';
+import { addFigure, MIRROR, breathe } from './visual.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => {
@@ -20,6 +21,7 @@ const s = summarize(records, Date.now());
 const lang = settings.lang;
 const t = translator(lang);
 translatePage(t, lang);
+applyTheme(settings.theme);
 const reasonName = (id) => settings.reasons.find((r) => r.id === id)?.label ?? t('deleted_reason');
 
 // ---------- Prehľad ----------
@@ -178,8 +180,20 @@ for (const radio of document.querySelectorAll('[name=lang]')) {
   };
 }
 
+// Tvoja veta: pod poľom je vidieť, ako ju ukáže brána.
+const paintWhy = () => {
+  $('why-preview').textContent = settings.why || t('why_default');
+  $('why-by').hidden = !settings.why;
+};
 $('why').value = settings.why;
-$('why').onchange = (e) => { settings.why = e.target.value.trim(); save(); };
+$('why').oninput = (e) => { settings.why = e.target.value.trim(); paintWhy(); };
+$('why').onchange = () => save();
+paintWhy();
+
+// Na čo sa pozeráš počas dychu: obe možnosti ako živá ukážka.
+await addFigure($('prev-figure'));
+$('prev-camera').innerHTML = MIRROR;
+breathe([$('prev-figure'), $('prev-camera')]);
 
 const visualNote = $('visual-note');
 for (const radio of document.querySelectorAll('[name=visual]')) {
@@ -201,53 +215,92 @@ for (const radio of document.querySelectorAll('[name=visual]')) {
   };
 }
 
-$('budgets').value = settings.budgets.join(', ');
-$('budgets').onchange = (e) => {
-  const mins = e.target.value.split(/[,\s]+/).map(Number).filter((n) => n > 0);
-  if (mins.length) settings.budgets = mins;
-  e.target.value = settings.budgets.join(', ');
+// Časy na výber: čipy, aspoň jeden musí ostať.
+function renderBudgets() {
+  $('budgets').querySelectorAll('.chip').forEach((c) => c.remove());
+  $('budget-form').before(...settings.budgets.map((m, i) => h('span', { className: 'chip' },
+    `${m} min`,
+    ...(settings.budgets.length > 1 ? [xButton(t('delete'), () => { settings.budgets.splice(i, 1); save(); renderBudgets(); })] : []))));
+}
+$('budget-form').onsubmit = (e) => {
+  e.preventDefault();
+  const m = Math.round(+$('budget-new').value);
+  $('budget-new').value = '';
+  if (!(m > 0) || settings.budgets.includes(m)) return;
+  settings.budgets = [...settings.budgets, m].sort((a, b) => a - b);
   save();
+  renderBudgets();
 };
 
-function check(r, key, text) {
-  const box = h('input', { type: 'checkbox', checked: !!r[key] });
-  box.onchange = () => {
-    r[key] = box.checked;
-    save();
+// Dôvody: zbalené karty so súhrnom, po kliknutí sa rozbalia na úpravu.
+const openReasons = new Set();
+
+const toggle = (r, key, text, onchange) => h('label', { className: 'toggle' },
+  h('input', { type: 'checkbox', className: 'switch', checked: !!r[key], onchange: (e) => { r[key] = e.target.checked; save(); onchange(); } }),
+  text);
+
+function reasonCard(r, i) {
+  const name = h('span', { className: 'r-name' });
+  const tags = h('span', { className: 'tags' });
+  const paint = () => {
+    name.textContent = r.label || t('reason_ph');
+    name.classList.toggle('muted', !r.label);
+    tags.replaceChildren(
+      h('span', { className: 'tag wait', textContent: `${r.waitS} ${t('wait_suffix')}` }),
+      ...(r.focus ? [h('span', { className: 'tag', textContent: t('focus_tag') })] : []),
+      ...(r.needsNote ? [h('span', { className: 'tag', textContent: t('tag_note') })] : []),
+      ...(r.alts.length ? [h('span', { className: 'tag', textContent: `${t('instead_eyebrow')}: ${r.alts.length}` })] : []));
   };
-  return h('label', {}, box, text);
+  paint();
+
+  const out = h('output', { className: 'wait-val', textContent: `${r.waitS} s` });
+  const slider = h('input', {
+    type: 'range', min: 0, max: Math.max(180, r.waitS), step: 5, value: r.waitS, ariaLabel: t('wait_aria'),
+    oninput: (e) => { r.waitS = +e.target.value; out.textContent = `${r.waitS} s`; paint(); },
+    onchange: () => save(),
+  });
+
+  const card = h('details', { className: 'reason', open: openReasons.has(r.id) },
+    h('summary', {}, name, tags, h('span', { className: 'chev', ariaHidden: 'true' })),
+    h('div', { className: 'r-body' },
+      h('label', { className: 'field' }, h('span', { textContent: t('reason_ph') }),
+        textInput(r, 'label', { placeholder: t('reason_ph'), oninput: (e) => { r.label = e.target.value; paint(); } })),
+      h('div', { className: 'field' }, h('span', { textContent: t('wait_title') }), h('div', { className: 'slider' }, slider, out)),
+      h('div', { className: 'toggles' }, toggle(r, 'needsNote', t('needs_note'), paint), toggle(r, 'focus', t('focus'), paint)),
+      h('div', { className: 'field' }, h('span', { textContent: t('instead_label') }),
+        h('div', { className: 'alts' },
+          ...r.alts.map((a, j) => h('div', { className: 'line' },
+            textInput(a, 'label', { placeholder: t('alt_ph') }),
+            textInput(a, 'url', { placeholder: t('alt_url_ph') }),
+            xButton(t('delete'), () => { r.alts.splice(j, 1); save(); renderReasons(); }))),
+          h('button', { className: 'btn small', textContent: t('add_alt'), onclick: () => { r.alts.push({ label: '' }); renderReasons(); } }))),
+      h('button', { className: 'btn small danger', textContent: t('delete_reason'), onclick: () => { settings.reasons.splice(i, 1); save(); renderReasons(); } })));
+  card.ontoggle = () => (card.open ? openReasons.add(r.id) : openReasons.delete(r.id));
+  return card;
 }
 
 function renderReasons() {
-  $('reasons').replaceChildren(...settings.reasons.map((r, i) => h('div', { className: 'reason-edit' },
-    h('div', { className: 'line' },
-      textInput(r, 'label', { placeholder: t('reason_ph'), ariaLabel: t('reason_ph') }),
-      h('input', {
-        className: 'num', type: 'number', min: 0, max: 600, value: r.waitS, ariaLabel: t('wait_aria'),
-        onchange: (e) => { r.waitS = Math.max(0, Math.round(+e.target.value) || 0); save(); },
-      }),
-      h('span', { className: 'muted', textContent: t('wait_suffix') }),
-      xButton(t('delete_reason'), () => { settings.reasons.splice(i, 1); save(); renderReasons(); })),
-    h('div', { className: 'checks' },
-      check(r, 'needsNote', t('needs_note')),
-      check(r, 'focus', t('focus'))),
-    h('div', { className: 'alts' },
-      h('span', { className: 'muted', textContent: t('instead_label') }),
-      ...r.alts.map((a, j) => h('div', { className: 'line' },
-        textInput(a, 'label', { placeholder: t('alt_ph') }),
-        textInput(a, 'url', { placeholder: t('alt_url_ph') }),
-        xButton(t('delete'), () => { r.alts.splice(j, 1); save(); renderReasons(); }))),
-      h('button', { className: 'btn small', textContent: t('add_alt'), onclick: () => { r.alts.push({ label: '' }); renderReasons(); } })),
-  )));
+  $('reasons').replaceChildren(...settings.reasons.map(reasonCard));
 }
 
 $('reason-add').onclick = () => {
-  settings.reasons.push({
-    id: crypto.randomUUID().slice(0, 8), label: '', waitS: 30,
-    needsNote: false, focus: false, alts: [],
-  });
+  const id = crypto.randomUUID().slice(0, 8);
+  settings.reasons.push({ id, label: '', waitS: 30, needsNote: false, focus: false, alts: [] });
+  openReasons.add(id);
   renderReasons();
+  $('reasons').lastElementChild.querySelector('input').focus();
 };
 
+// Režim: hneď sa prejaví, aj na bráne a v check-ine.
+for (const radio of document.querySelectorAll('[name=theme]')) {
+  radio.checked = radio.value === (settings.theme ?? 'auto');
+  radio.onchange = () => {
+    settings.theme = radio.value;
+    applyTheme(radio.value);
+    save();
+  };
+}
+
 renderSites();
+renderBudgets();
 renderReasons();

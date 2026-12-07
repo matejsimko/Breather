@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Breather</title>
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="stage.css">
   <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
@@ -53,54 +55,91 @@
     <section id="nastavenia">
       <h2 data-i18n="nav_settings"></h2>
 
-      <div class="card">
-        <h3 data-i18n="lang_title"></h3>
-        <div class="seg" role="radiogroup" data-i18n-aria="lang_title">
-          <label><input type="radio" name="lang" value="en">English</label>
-          <label><input type="radio" name="lang" value="sk">Slovenčina</label>
-          <label><input type="radio" name="lang" value="cs">Čeština</label>
-          <label><input type="radio" name="lang" value="de">Deutsch</label>
-        </div>
-        <p class="muted small-note" data-i18n="lang_note"></p>
-      </div>
-
-      <div class="card">
+      <div class="group">
         <h3 data-i18n="sites_title"></h3>
-        <div class="chips" id="sites"></div>
-        <p class="muted small-note" id="grant-hint" data-i18n="grant_hint" hidden></p>
-        <form class="line" id="site-form">
-          <input id="site-new" autocomplete="off" data-i18n-ph="site_ph" data-i18n-aria="site_aria">
-          <button class="btn small" data-i18n="add"></button>
-        </form>
-      </div>
-
-      <div class="card">
-        <h3 data-i18n="why_title"></h3>
-        <p class="muted" data-i18n="why_hint"></p>
-        <input id="why" maxlength="140" data-i18n-ph="why_ph" data-i18n-aria="why_title">
-      </div>
-
-      <div class="card">
-        <h3 data-i18n="visual_title"></h3>
-        <div class="seg" role="radiogroup" data-i18n-aria="visual_title">
-          <label><input type="radio" name="visual" value="figure"><span data-i18n="visual_figure"></span></label>
-          <label><input type="radio" name="visual" value="camera"><span data-i18n="visual_camera"></span></label>
+        <div class="card">
+          <div class="chips" id="sites"></div>
+          <p class="muted small-note" id="grant-hint" data-i18n="grant_hint" hidden></p>
+          <form class="line" id="site-form">
+            <input id="site-new" autocomplete="off" data-i18n-ph="site_ph" data-i18n-aria="site_aria">
+            <button class="btn small" data-i18n="add"></button>
+          </form>
         </div>
-        <p class="muted" id="visual-note" data-i18n="camera_denied" hidden></p>
-        <p class="muted small-note" data-i18n="camera_private"></p>
       </div>
 
-      <div class="card">
-        <h3 data-i18n="budgets_title"></h3>
-        <p class="muted" data-i18n="budgets_hint"></p>
-        <input id="budgets" inputmode="numeric" data-i18n-aria="budgets_title">
+      <div class="group">
+        <h3 data-i18n="g_gate"></h3>
+        <p class="muted" data-i18n="g_gate_hint"></p>
+
+        <div class="card">
+          <h4 data-i18n="why_title"></h4>
+          <p class="muted" data-i18n="why_hint"></p>
+          <input id="why" maxlength="140" data-i18n-ph="why_ph" data-i18n-aria="why_title">
+          <blockquote class="why-preview">
+            <p id="why-preview"></p>
+            <small id="why-by" data-i18n="why_by"></small>
+          </blockquote>
+        </div>
+
+        <div class="card">
+          <h4 data-i18n="visual_title"></h4>
+          <div class="options" role="radiogroup" data-i18n-aria="visual_title">
+            <label class="option">
+              <input type="radio" name="visual" value="figure">
+              <div class="preview"><div class="stage" id="prev-figure"></div></div>
+              <b data-i18n="visual_figure"></b>
+              <span data-i18n="w_figure_sub"></span>
+            </label>
+            <label class="option">
+              <input type="radio" name="visual" value="camera">
+              <div class="preview"><div class="stage cam" id="prev-camera"></div></div>
+              <b data-i18n="visual_camera"></b>
+              <span data-i18n="w_camera_sub"></span>
+            </label>
+          </div>
+          <p class="hot small-note" id="visual-note" data-i18n="camera_denied" hidden></p>
+          <p class="muted small-note" data-i18n="camera_private"></p>
+        </div>
+
+        <div class="card">
+          <h4 data-i18n="budgets_title"></h4>
+          <p class="muted" data-i18n="budgets_hint"></p>
+          <div class="chips" id="budgets">
+            <form class="budget-add" id="budget-form">
+              <input id="budget-new" type="number" min="1" max="240" placeholder="min" data-i18n-aria="budgets_title">
+              <button class="btn small" data-i18n="add"></button>
+            </form>
+          </div>
+        </div>
       </div>
 
-      <div class="card">
+      <div class="group">
         <h3 data-i18n="reasons_title"></h3>
         <p class="muted" data-i18n="reasons_hint"></p>
         <div id="reasons"></div>
         <button class="btn small" id="reason-add" data-i18n="add_reason"></button>
+      </div>
+
+      <div class="group">
+        <h3 data-i18n="g_look"></h3>
+        <div class="card">
+          <h4 data-i18n="theme_title"></h4>
+          <div class="options themes" role="radiogroup" data-i18n-aria="theme_title">
+            <label class="option"><input type="radio" name="theme" value="auto"><i class="mock auto"></i><b data-i18n="theme_auto"></b></label>
+            <label class="option"><input type="radio" name="theme" value="light"><i class="mock light"></i><b data-i18n="theme_light"></b></label>
+            <label class="option"><input type="radio" name="theme" value="dark"><i class="mock dark"></i><b data-i18n="theme_dark"></b></label>
+          </div>
+        </div>
+        <div class="card">
+          <h4 data-i18n="lang_title"></h4>
+          <div class="seg" role="radiogroup" data-i18n-aria="lang_title">
+            <label><input type="radio" name="lang" value="en">English</label>
+            <label><input type="radio" name="lang" value="sk">Slovenčina</label>
+            <label><input type="radio" name="lang" value="cs">Čeština</label>
+            <label><input type="radio" name="lang" value="de">Deutsch</label>
+          </div>
+          <p class="muted small-note" data-i18n="lang_note"></p>
+        </div>
       </div>
     </section>
   </main>

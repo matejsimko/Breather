@@ -45,6 +45,7 @@ export function defaults(lang) {
     sites: ['youtube.com'],
     why: '',
     visual: 'figure', // 'figure' = meditujúca postavička, 'camera' = vidíš seba
+    theme: 'auto', // 'auto' (podľa prehliadača), 'light', 'dark'
     budgets: [5, 10, 20],
     // Denný strop: od dňa 'since' každý deň o stepMin menej, nikdy nie pod floorMin.
     cap: { startMin: 120, stepMin: 15, floorMin: 30, since: null },
