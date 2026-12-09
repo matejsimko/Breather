@@ -10,6 +10,9 @@
 
   const root = document.documentElement;
   let overlay = null;
+  // Po reloade rozšírenia ostane v karte starý, odpojený skript. Jeho check-in a odpočet by viseli
+  // pod novými (check-in by sa po „Dopozerať“ vracal), preto ich nový skript hneď zmaže.
+  document.querySelectorAll('[data-nadych-checkin], [data-nadych-left]').forEach((el) => el.remove());
 
   // Content script nevie importovať moduly, preto má vlastné krátke preklady.
   const T = {
@@ -130,7 +133,19 @@
     pillText.textContent = `${v ? '▶ ' : ''}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     pillText.classList.toggle('low', !v && s < 60);
   };
-  setInterval(() => {
+  // Odpojený starý skript sa vypne a upratá po sebe: inak by jeho strážca pod check-inom
+  // zastavoval video. Uvoľní aj značku, aby background vložil do karty nový skript.
+  const orphaned = () => !chrome.runtime?.id;
+  function teardown() {
+    clearInterval(timer);
+    clearInterval(clock);
+    overlay?.remove();
+    overlay = null;
+    pill.remove();
+    globalThis.nadych = false;
+  }
+  const clock = setInterval(() => {
+    if (orphaned()) return teardown();
     if (finishing && videoKey() !== finishing) return finishNow();
     if ((deadline || finishing) && active()) paint();
   }, 1000);
@@ -149,13 +164,14 @@
       // Kým visí check-in, len sa pýtame na stav: čas sa nepočíta, ale predĺženie z inej karty ho zavrie.
       r = await chrome.runtime.sendMessage({ type: overlay ? 'peek' : 'beat', resume });
     } catch {
-      return clearInterval(timer); // rozšírenie sa medzitým reloadlo
+      return orphaned() ? teardown() : clearInterval(timer); // rozšírenie sa medzitým reloadlo
     }
     lastSent = Date.now();
     root.toggleAttribute('data-nadych-focus', !!r.focus);
     clearTimeout(exact);
     finishing = r.state === 'finish' ? finishing ?? videoKey() : null;
     if (r.state === 'finish' && !pill.isConnected) (document.fullscreenElement ?? root).append(pill);
+    if (r.state === 'finish' && overlay) closeOverlay(true); // karta dopozerá: check-in v nej nemá čo visieť
     if (r.state === 'ok' || r.state === 'expired') {
       deadline = Date.now() + Math.max(0, r.leftMs);
       paint();
