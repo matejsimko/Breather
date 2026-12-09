@@ -52,6 +52,8 @@ const STRINGS = {
     // prehľad
     nav_overview: 'Prehľad',
     nav_settings: 'Nastavenia',
+    nav_log: 'Záznamy',
+    log_head: ['Kedy', 'Stránka', 'Dôvod', 'Čo si napísal', 'Výsledok', 'Bol si tam / plán (min)', 'Predĺženia', 'Radšej si'],
     today_none: 'Dnes si tam ani nešiel.',
     today: 'Dnes si odišiel {w} z {a}.',
     week_total: '{t} za 7 dní.',
@@ -206,6 +208,8 @@ const STRINGS = {
 
     nav_overview: 'Overview',
     nav_settings: 'Settings',
+    nav_log: 'Log',
+    log_head: ['When', 'Site', 'Reason', 'What you typed', 'Outcome', 'Spent / planned (min)', 'Extensions', 'Instead you'],
     today_none: 'You didn’t go there today.',
     today: 'Today you walked away {w} of {a}.',
     week_total: '{t} in 7 days.',
@@ -358,6 +362,8 @@ const STRINGS = {
 
     nav_overview: 'Přehled',
     nav_settings: 'Nastavení',
+    nav_log: 'Záznamy',
+    log_head: ['Kdy', 'Stránka', 'Důvod', 'Co jsi napsal', 'Výsledek', 'Byl jsi tam / plán (min)', 'Prodloužení', 'Radši jsi'],
     today_none: 'Dnes jsi tam ani nešel.',
     today: 'Dnes jsi odešel {w} z {a}.',
     week_total: '{t} za 7 dní.',
@@ -510,6 +516,8 @@ const STRINGS = {
 
     nav_overview: 'Übersicht',
     nav_settings: 'Einstellungen',
+    nav_log: 'Verlauf',
+    log_head: ['Wann', 'Seite', 'Grund', 'Was du geschrieben hast', 'Ergebnis', 'Verbracht / geplant (min)', 'Verlängerungen', 'Stattdessen'],
     today_none: 'Heute warst du gar nicht dort.',
     today: 'Heute bist du {w} von {a} Mal gegangen.',
     week_total: '{t} in 7 Tagen.',

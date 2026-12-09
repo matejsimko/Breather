@@ -73,8 +73,22 @@ figcaption small { display: block; margin-top: 0.2rem; font: 400 0.875rem/1.4 va
 .hrow .fill { height: 100%; min-width: 2px; background: var(--hot); border-radius: 0 4px 4px 0; }
 .hrow .num { font-weight: 600; font-variant-numeric: tabular-nums; }
 
+/* Záznamy: najnovšie hore, hlavička ostáva pri posúvaní viditeľná. */
+/* Tabuľka je širšia než zvyšok stránky, aby sa zmestili všetky stĺpce bez posúvania do strany. */
+.log { padding: 0; overflow: hidden; width: min(72rem, 100vw - 3rem); position: relative; left: 50%; translate: -50% 0; }
+.log > p { padding: 1.5rem; }
+.log-scroll { max-height: 70vh; overflow: auto; }
+.log table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.log th, .log td { padding: 0.6rem 0.6rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.log th { position: sticky; top: 0; background: var(--surface-2); font-weight: 700; }
+.log td { font-variant-numeric: tabular-nums; }
+.log td.when, .log td.num { white-space: nowrap; }
+.log td.note { min-width: 12rem; }
+.log td.reason { min-width: 8rem; }
+.log tr.won td.out { color: var(--calm-text); font-weight: 600; }
+
 /* Nastavenia */
-#nastavenia h2 { font: 800 clamp(2.25rem, 5vw, 3rem)/1 var(--display); letter-spacing: -0.03em; }
+#zaznamy h2, #nastavenia h2 { font: 800 clamp(2.25rem, 5vw, 3rem)/1 var(--display); letter-spacing: -0.03em; }
 input:not([type="checkbox"], [type="radio"], [type="range"]) {
   width: 100%;
   min-width: 0;

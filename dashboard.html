@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
-  <nav><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#7be0b0"/><path d="M7.5 17c2.2-6.5 6-6.5 8.5-1s6.3 5.5 8.5-1" fill="none" stroke="#06281a" stroke-width="3.4" stroke-linecap="round"/></svg>Breather</div><a href="#prehlad" data-i18n="nav_overview"></a><a href="#nastavenia" data-i18n="nav_settings"></a></nav>
+  <nav><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#7be0b0"/><path d="M7.5 17c2.2-6.5 6-6.5 8.5-1s6.3 5.5 8.5-1" fill="none" stroke="#06281a" stroke-width="3.4" stroke-linecap="round"/></svg>Breather</div><a href="#prehlad" data-i18n="nav_overview"></a><a href="#zaznamy" data-i18n="nav_log"></a><a href="#nastavenia" data-i18n="nav_settings"></a></nav>
 
   <main>
     <section id="prehlad">
@@ -50,6 +50,11 @@
         <button class="btn small" id="csv" data-i18n="csv"></button>
         <button class="btn small" id="json" data-i18n="json"></button>
       </div>
+    </section>
+
+    <section id="zaznamy">
+      <h2 data-i18n="nav_log"></h2>
+      <div class="card log" id="log"></div>
     </section>
 
     <section id="nastavenia">

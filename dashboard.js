@@ -123,6 +123,28 @@ $('csv').onclick = () => {
   download('breather-data.csv', [head, ...rows].map((row) => row.map(cell).join(',')).join('\n'), 'text/csv');
 };
 
+// ---------- Záznamy ----------
+
+// Najnovšie hore. Stĺpec so stránkou len vtedy, keď ich sleduješ viac.
+const manySites = new Set(records.map((r) => r.site)).size > 1;
+const logRow = (r) => [ // [trieda bunky, text]
+  ['when', new Date(r.t).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' })],
+  ...(manySites ? [['', r.site]] : []),
+  ['reason', reasonName(r.reasonId)],
+  ['note', r.note],
+  ['out', t(r.outcome === 'left' ? 'out_left' : 'out_entered')],
+  ['num', r.outcome === 'left' ? '' : `${r.usedMs == null ? '?' : Math.round(r.usedMs / 60e3)} / ${r.plannedMin ?? '?'}`],
+  ['', r.ext],
+  ['', r.alt && `${r.alt.label}${r.alt.done ? ' ✓' : ''}`],
+];
+const [when, site, ...rest] = t('log_head');
+$('log').replaceChildren(records.length
+  ? h('div', { className: 'log-scroll' }, h('table', {},
+    h('thead', {}, h('tr', {}, ...[when, ...(manySites ? [site] : []), ...rest].map((c) => h('th', { textContent: c })))),
+    h('tbody', {}, ...[...records].sort((a, b) => b.t - a.t).map((r) => h('tr', { className: r.outcome === 'left' ? 'won' : '' },
+      ...logRow(r).map(([className, c]) => h('td', { className, textContent: c == null || c === '' ? '–' : c })))))))
+  : h('p', { className: 'muted', textContent: t('no_data') }));
+
 // ---------- Nastavenia ----------
 
 function save() {
