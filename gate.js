@@ -115,7 +115,7 @@ $('note-form').onsubmit = (e) => {
 
 const SAY = t('say');
 
-// Krok 2: dych. requestAnimationFrame v skrytej karte nebeží, takže čakanie sa samo pozastaví.
+// Krok 2: dych. Čas plynie len keď je táto karta aj jej okno vo fokuse (pri dvoch monitoroch nestačí, že je okno viditeľné).
 async function startBreath() {
   await putRecord(rec);
   show('s-breath');
@@ -136,7 +136,7 @@ async function startBreath() {
   let said = -1;
   const offset = Math.floor(Math.random() * SAY.length);
   requestAnimationFrame(function frame(now) {
-    elapsed += Math.min(now - last, 100);
+    if (document.hasFocus()) elapsed += Math.min(now - last, 100);
     last = now;
     const { phase, b } = breath(elapsed);
     const cycle = Math.floor(elapsed / 10000);

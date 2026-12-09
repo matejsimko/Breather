@@ -326,8 +326,8 @@
         $('count').textContent = left;
         if (n % 5 === 0) $('line').textContent = lines[(n / 5) % lines.length];
         if (left <= 0) return pick();
-        // Odpočet beží, len keď sa naň pozeráš.
-        if (document.visibilityState === 'visible') { left--; n++; }
+        // Odpočet beží, len keď je táto karta aj jej okno vo fokuse (viditeľné okno na druhom monitore nestačí).
+        if (document.hasFocus()) { left--; n++; }
         setTimeout(tick, 1000);
       };
       tick();
