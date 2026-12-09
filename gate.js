@@ -1,4 +1,4 @@
-import { matchSite, lastEntered, summarize, breath, originsFor, capMin, todayMs } from './core.js';
+import { matchSite, lastEntered, summarize, breath, originsFor, capMin, todayMs, PASS, passesLeft } from './core.js';
 import { getSettings, getRecords, putRecord, applyTheme } from './store.js';
 import { translator, translatePage } from './i18n.js';
 import { addFigure } from './visual.js';
@@ -61,6 +61,8 @@ const capped = capLeft <= 0;
 $('cap').textContent = t(capped ? 'cap_hit' : 'cap_left', { c: cap, l: capLeft });
 $('cap').classList.toggle('hot', capped);
 const allowed = (r) => !capped || r.id === 'find';
+const passes = passesLeft(records, Date.now());
+const hasPass = (r) => r.id === PASS.reasonId && passes > 0;
 
 const ICONS = {
   find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
@@ -86,6 +88,12 @@ settings.reasons.forEach((r, i) => {
   card.querySelector('.wait').textContent = `${r.waitS} s`;
   card.querySelector('.wait').ariaLabel = t('wait_aria', { s: r.waitS });
   if (r.focus) card.querySelector('.meta').prepend(Object.assign(document.createElement('span'), { className: 'tag', textContent: t('focus_tag') }));
+  if (hasPass(r)) {
+    card.querySelector('.wait').textContent = t('pass_now', { p: PASS.min });
+    card.querySelector('.wait').ariaLabel = '';
+    card.querySelector('.wait-bar i').style.width = '0';
+    card.querySelector('.meta').prepend(Object.assign(document.createElement('span'), { className: 'tag', textContent: t('pass_tag', { n: passes, m: PASS.perDay }) }));
+  }
   card.disabled = !allowed(r);
   card.onclick = () => pick(r);
   $('reasons').append(card);
@@ -102,6 +110,11 @@ function pick(r) {
   reason = { ...r, alts: r.alts.filter((a) => a.label) }; // rozpísané prázdne riadky z nastavení preskoč
   rec.reasonId = r.id;
   rec.waitS = r.waitS;
+  // Pass: hneď dnu, bez dychu a kamery. request() musí ísť synchrónne z kliknutia.
+  if (hasPass(r)) {
+    rec.pass = true;
+    return (hasAccess ? Promise.resolve() : perms.request({ origins: originsFor(site) })).finally(() => enter(PASS.min));
+  }
   if (!r.needsNote) return startBreath();
   show('s-note');
   $('note').focus();

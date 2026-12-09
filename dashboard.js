@@ -132,7 +132,7 @@ const logRow = (r) => [ // [trieda bunky, text]
   ...(manySites ? [['', r.site]] : []),
   ['reason', reasonName(r.reasonId)],
   ['note', r.note],
-  ['out', t(r.outcome === 'left' ? 'out_left' : 'out_entered')],
+  ['out', t(r.outcome === 'left' ? 'out_left' : 'out_entered') + (r.pass ? ' (pass)' : '')],
   ['num', r.outcome === 'left' ? '' : `${r.usedMs == null ? '?' : Math.round(r.usedMs / 60e3)} / ${r.plannedMin ?? '?'}`],
   ['', r.ext],
   ['', r.alt && `${r.alt.label}${r.alt.done ? ' ✓' : ''}`],

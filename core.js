@@ -96,6 +96,13 @@ export function todayMs(records, now) {
   return records.filter((r) => r.t >= midnight).reduce((sum, r) => sum + (r.usedMs || 0), 0);
 }
 
+// Pass pri jedle: 2× denne hneď dnu na 20 min, bez čakania. O polnoci sa obnovia.
+export const PASS = { reasonId: 'food', perDay: 2, min: 20 };
+export function passesLeft(records, now) {
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  return Math.max(0, PASS.perDay - records.filter((r) => r.pass && r.t >= midnight).length);
+}
+
 // Predĺženie stojí čakanie podľa dôvodu (s úmyslom krátko, z nudy dlho) a každé ďalšie je dlhšie.
 export const extendWait = (rec, ext) => (rec.waitS ?? 30) * (ext + 1);
 

@@ -127,6 +127,13 @@ test('capMin: 2 h, každý deň o 15 min menej, nie pod 30 min', async () => {
   assert.equal(capMin({ ...cap, since: null }, day(28)), 120);
 });
 
+test('passesLeft: 2 denne, včerajšie sa nerátajú', async () => {
+  const { passesLeft } = await import('../core.js');
+  assert.equal(passesLeft([], NOW), 2);
+  assert.equal(passesLeft([{ t: at(1, 20), pass: true }, { t: at(0, 9), pass: true }], NOW), 1);
+  assert.equal(passesLeft([{ t: at(0, 9), pass: true }, { t: at(0, 12), pass: true }, { t: at(0, 13) }], NOW), 0);
+});
+
 test('todayMs: len relácie od polnoci', async () => {
   const { todayMs } = await import('../core.js');
   const now = new Date(2026, 10, 24, 15).getTime();
