@@ -33,3 +33,4 @@ export async function getRecords() {
 }
 
 export const putRecord = (rec) => area.set({ ['v:' + rec.id]: rec });
+export const putRecords = (recs) => area.set(Object.fromEntries(recs.map((r) => ['v:' + r.id, r])));

@@ -1,5 +1,5 @@
 import { summarize, normalizeSite, originsFor } from './core.js';
-import { getSettings, saveSettings, getRecords, applyTheme } from './store.js';
+import { getSettings, saveSettings, getRecords, putRecords, applyTheme } from './store.js';
 import { translator, translatePage } from './i18n.js';
 import { addFigure, MIRROR, breathe } from './visual.js';
 
@@ -110,6 +110,25 @@ function download(name, text, type) {
 }
 
 $('json').onclick = () => download('breather-backup.json', JSON.stringify({ settings, records }, null, 2), 'application/json');
+
+$('import').onclick = () => $('import-file').click();
+$('import-file').onchange = async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || typeof data !== 'object' || (!data.settings && !Array.isArray(data.records))) throw new Error();
+    if (data.settings && typeof data.settings === 'object') await saveSettings(data.settings);
+    if (Array.isArray(data.records)) {
+      const valid = data.records.filter((r) => r && typeof r === 'object' && r.id);
+      if (valid.length) await putRecords(valid);
+    }
+    location.reload();
+  } catch {
+    alert(t('import_err'));
+  }
+};
 
 $('csv').onclick = () => {
   const cell = (v) => `"${String(v ?? '').replaceAll('"', '""')}"`;
