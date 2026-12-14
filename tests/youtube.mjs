@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // Kópia rozšírenia s vopred povoleným localhost: dialóg s povolením sa v teste nedá odkliknúť.
-const EXT = mkdtempSync(join(tmpdir(), 'nadych-ext-'));
+const EXT = mkdtempSync(join(tmpdir(), 'breather-ext-'));
 cpSync(process.argv[2], EXT, { recursive: true, filter: (src) => !/\/(\.git|\.claude|tests|node_modules)(\/|$)/.test(src) });
 const manifest = JSON.parse(readFileSync(join(EXT, 'manifest.json'), 'utf8'));
 writeFileSync(join(EXT, 'manifest.json'), JSON.stringify(manifest));
@@ -14,7 +14,7 @@ const SITE = 'http://localhost:4173/tests/';
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
   '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
   '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--window-size=1280,800', '--no-default-browser-check',
-  '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'nadych-e2e-')), 'about:blank',
+  '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'breather-e2e-')), 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
 
 let seq = 0, buf = '';
@@ -45,7 +45,7 @@ const attach = async (targetId) => (await send('Target.attachToTarget', { target
 let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? '  → ' + detail : ''}`); if (!ok) failed++; };
 const evalG = async (s, expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }, s)).result?.value;
-const shot = async (s, name) => { const { data } = await send('Page.captureScreenshot', { format: 'png' }, s); writeFileSync(join(tmpdir(), 'nadych-' + name) + '.png', Buffer.from(data, 'base64')); };
+const shot = async (s, name) => { const { data } = await send('Page.captureScreenshot', { format: 'png' }, s); writeFileSync(join(tmpdir(), 'breather-' + name) + '.png', Buffer.from(data, 'base64')); };
 const YT = 'https://www.youtube.com/';
 const VIDEO = 'https://www.youtube.com/watch?v=jNQXAC9IVRw';
 const t0 = Date.now();
@@ -101,10 +101,10 @@ try {
   const ytState = (s) => evalIn(s, `(() => {
     const shown = (sel) => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length).length + '/' + document.querySelectorAll(sel).length;
     const v = document.querySelector('video');
-    return { url: location.pathname + location.search, focus: document.documentElement.hasAttribute('data-nadych-focus'),
+    return { url: location.pathname + location.search, focus: document.documentElement.hasAttribute('data-breather-focus'),
       grid: shown('ytd-browse[page-subtype="home"] ytd-rich-grid-renderer'), related: shown('#related'),
       shorts: shown('ytd-guide-entry-renderer:has(a[title="Shorts"]), ytd-mini-guide-entry-renderer:has(a[title="Shorts"])'),
-      overlay: !!document.querySelector('html > [data-nadych-checkin]'),
+      overlay: !!document.querySelector('html > [data-breather-checkin]'),
       video: v ? (v.paused ? 'paused' : 'playing') : 'none', fs: !!document.fullscreenElement, vis: document.visibilityState };
   })()`);
 
@@ -117,7 +117,7 @@ try {
     return out;
   };
   const pillText = async (s) => {
-    const host = (await nodes(s)).find(({ n }) => n.attributes?.includes('data-nadych-left'))?.n;
+    const host = (await nodes(s)).find(({ n }) => n.attributes?.includes('data-breather-left'))?.n;
     const div = host?.shadowRoots?.[0]?.children?.find((c) => c.nodeName === 'DIV');
     const t = (n) => (n.nodeValue ?? '') + (n.children ?? []).map(t).join('');
     return div && t(div);
@@ -195,7 +195,7 @@ try {
   check('po 1 min príde check-in', st.overlay, JSON.stringify(st));
   check('check-in príde presne (nie o 15 s neskôr)', r2.usedMs >= 60e3 && r2.usedMs < 62e3, `${(r2.usedMs/1000).toFixed(1)} s nameraných`);
   check('check-in zastaví video', st.video === 'paused', st.video);
-  const top = await evalIn(A.s, `(() => { const e = document.elementFromPoint(innerWidth/2, innerHeight/2); return e?.matches?.('[data-nadych-checkin]') ? 'overlay' : (e?.tagName + (e?.id ? '#' + e.id : '')); })()`);
+  const top = await evalIn(A.s, `(() => { const e = document.elementFromPoint(innerWidth/2, innerHeight/2); return e?.matches?.('[data-breather-checkin]') ? 'overlay' : (e?.tagName + (e?.id ? '#' + e.id : '')); })()`);
   check('check-in je navrchu', top === 'overlay', `navrchu: ${top}, fs=${st.fs}`);
 
   // --- 5: pustiť video pod check-inom (mediálny kláves)
@@ -272,7 +272,7 @@ try {
   check('„jem“: feed vidno, Shorts nie', !food.focus && !food.grid.startsWith('0/') && food.shorts.startsWith('0/'), JSON.stringify(food));
   const fsReq = await evalG(C.s, `document.querySelector('ytd-app').requestFullscreen().then(() => 'ok', (e) => 'err ' + e.message)`);
   await sleep(1500);
-  const inFs = await evalIn(C.s, `({ fs: !!document.fullscreenElement, pill: !!document.fullscreenElement?.querySelector(':scope > [data-nadych-left]') })`);
+  const inFs = await evalIn(C.s, `({ fs: !!document.fullscreenElement, pill: !!document.fullscreenElement?.querySelector(':scope > [data-breather-left]') })`);
   check('vo fullscreene je odpočet vidieť', inFs.fs && inFs.pill, JSON.stringify({ fsReq, ...inFs }));
   await shot(C.s, 'e7-fullscreen');
   await setRec(`{ usedMs: r.budgetMs }`);
@@ -302,7 +302,7 @@ try {
   // --- 11: karta bez skriptu (napr. otvorená pred reloadom rozšírenia) ho do 30 s dostane späť
   await passGate(C.s, 3);
   await sleep(4000);
-  await bg(`chrome.scripting.unregisterContentScripts({ ids: ['nadych'] })`);
+  await bg(`chrome.scripting.unregisterContentScripts({ ids: ['breather'] })`);
   await tab(VIDEO);
   await sleep(3000);
   const alive = () => bg(`chrome.tabs.query({ url: '*://www.youtube.com/watch*' }).then(([t]) => chrome.tabs.sendMessage(t.id, { type: 'ping' }).catch(() => false))`);
@@ -311,7 +311,7 @@ try {
   for (let i = 0; i < 40 && !healed; i++) { await sleep(1000); healed = (await alive()) === true; }
   check('karta bez skriptu ho do 30 s dostane späť', healed, 'hneď po otvorení: ' + fresh);
 
-  await bg(`chrome.scripting.registerContentScripts([{ id: 'nadych', js: ['content.js'], matches: ['*://youtube.com/*', '*://*.youtube.com/*'], runAt: 'document_start' }])`);
+  await bg(`chrome.scripting.registerContentScripts([{ id: 'breather', js: ['content.js'], matches: ['*://youtube.com/*', '*://*.youtube.com/*'], runAt: 'document_start' }])`);
 
   // --- 12: Short sa otvorí ako obyčajné video
   await send('Target.activateTarget', { targetId: C.targetId });
@@ -348,6 +348,21 @@ try {
   await shot(D.s, 'e10-dopozerat');
   await click(D.s, FINISH);
   await sleep(2500);
+  const breathTab = (await send('Target.getTargets')).targetInfos.find((x) => x.url.includes('/gate.html') && x.url.includes('finish='));
+  check('Dopozerať najprv otvorí kartu s dychom', !!breathTab, breathTab?.url);
+  if (breathTab) {
+    const B = await attach(breathTab.targetId);
+    check('v nej beží rovno dych', await evalIn(B, `!document.getElementById('s-breath').hidden`));
+    st = await ytState(D.s);
+    check('počas dychu video stojí a check-in visí', st.overlay && st.video === 'paused', JSON.stringify(st));
+    let gone = false;
+    for (let i = 0; i < 45 && !gone; i++) {
+      await sleep(1000);
+      gone = !(await send('Target.getTargets')).targetInfos.some((x) => x.targetId === breathTab.targetId);
+    }
+    check('po 30 s sa karta s dychom zavrie', gone);
+    await sleep(1500);
+  }
   st = await ytState(D.s);
   check('po kliknutí check-in zmizne a video hrá', !st.overlay && st.video === 'playing', JSON.stringify(st));
   check('roh ukazuje zostatok videa', /^▶ 0:[01]\d$/.test((await pillText(D.s)) ?? ''), await pillText(D.s));

@@ -1,18 +1,25 @@
 // Beží na každej stránke, na nesledovaných hneď končí.
 // Na sledovaných: hlási čas, po vypršaní ukáže check-in a na YouTube vie schovať feed.
 (async () => {
-  if (globalThis.nadych) return; // background ho môže vložiť znova, beží len raz
-  globalThis.nadych = true;
+  if (globalThis.breather) return; // background ho môže vložiť znova, beží len raz
+  globalThis.breather = true;
   let { settings } = await chrome.storage.local.get('settings');
   const host = location.hostname;
   if (!settings?.sites.some((d) => host === d || host.endsWith('.' + d))) return;
-  chrome.runtime.onMessage.addListener((m, _, reply) => m.type === 'ping' && reply(true));
+  chrome.runtime.onMessage.addListener((m, _, reply) => {
+    if (m.type === 'ping') reply(true);
+    // Dopozerať: po 30 s dychu v karte brány (background už nastavil finishTab) pustíme video bez limitu.
+    if (m.type === 'breathed') {
+      activateFinish();
+      reply(true);
+    }
+  });
 
   const root = document.documentElement;
   let overlay = null;
   // Po reloade rozšírenia ostane v karte starý, odpojený skript. Jeho check-in a odpočet by viseli
   // pod novými (check-in by sa po „Dopozerať“ vracal), preto ich nový skript hneď zmaže.
-  document.querySelectorAll('[data-nadych-checkin], [data-nadych-left]').forEach((el) => el.remove());
+  document.querySelectorAll('[data-breather-checkin], [data-breather-left], [data-nadych-checkin], [data-nadych-left]').forEach((el) => el.remove());
 
   // Content script nevie importovať moduly, preto má vlastné krátke preklady.
   const T = {
@@ -64,6 +71,7 @@
   const lang = settings.lang ?? (Object.keys(T).find((l) => navigator.language.toLowerCase().startsWith(l)) ?? 'en');
   const t = (key, vars = {}) => (T[lang] ?? T.en)[key].replace(/\{(\w+)\}/g, (_, k) => vars[k]);
 
+  let autoplayTimer;
   if (host.endsWith('youtube.com')) {
     // Shorts vždy preč. Feed a odporúčania len v režime bez feedu (podľa dôvodu).
     const shorts = [
@@ -78,7 +86,7 @@
       '.html5-endscreen', '.ytp-ce-element', '.ytp-fullscreen-grid',
     ];
     const style = document.createElement('style');
-    style.textContent = [...shorts, ...feed.map((s) => `html[data-nadych-focus] ${s}`)].join(',') + '{display:none!important}';
+    style.textContent = [...shorts, ...feed.map((s) => `html[data-breather-focus] ${s}`)].join(',') + '{display:none!important}';
     root.append(style);
 
     // Odkaz na Short sa otvorí ako obyčajné video, bez nekonečného scrollu.
@@ -91,7 +99,7 @@
 
     // Automatické prehrávanie ďalšieho videa vždy vypnuté.
     const noAutoplay = () => document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]')?.click();
-    setInterval(noAutoplay, 2000); // prepínač sa objaví až s prehrávačom
+    autoplayTimer = setInterval(noAutoplay, 2000); // prepínač sa objaví až s prehrávačom
   }
 
   // Čas beží, kým je karta vpredu, v obraze v obraze alebo kým v nej niečo hrá (aj na pozadí).
@@ -99,24 +107,59 @@
     || [...document.querySelectorAll('video, audio')].some((m) => !m.paused);
   let lastSent = 0;
   let exact;
+  let beatSeq = 0;
 
   // Dopozerať a zavrieť: limit pre toto jedno video neplatí, po jeho konci sa karta zavrie.
   // Prechod na iné video (alebo inú stránku) v tejto karte ju zavrie tiež.
-  const mainVideo = () => document.querySelector('video.html5-main-video')
-    ?? [...document.querySelectorAll('video')].sort((a, b) => (b.duration || 0) - (a.duration || 0))[0];
+  const videoArea = (v) => {
+    const r = v.getBoundingClientRect();
+    return r.width * r.height;
+  };
+  const mainVideo = () => {
+    const all = [...document.querySelectorAll('video')];
+    if (!all.length) return null;
+    // Na YouTube môže byť v DOM viac video.html5-main-video naraz (skrytý #c4-player, #inline-preview-player, #movie_player).
+    const visible = (v) => videoArea(v) > 0 || document.pictureInPictureElement === v;
+    const loaded = (v) => v.readyState > 0 || !!v.currentSrc || !!v.src;
+    const movie = document.querySelector('#movie_player video.html5-main-video');
+    if (movie && visible(movie) && loaded(movie)) return movie;
+    const pool = all.filter((v) => visible(v) && loaded(v));
+    const list = pool.length ? pool : all.filter(loaded);
+    if (!list.length) return movie ?? all[0];
+    const score = (v) => (v.paused ? 0 : 1e12) + videoArea(v) * 1e4 + (Number.isFinite(v.duration) ? v.duration : 0);
+    return list.sort((a, b) => score(b) - score(a))[0];
+  };
   const videoKey = () => new URLSearchParams(location.search).get('v') ?? location.pathname;
   const videoLeftS = (v) => (v.duration - v.currentTime) / (v.playbackRate || 1);
-  const adShowing = () => !!document.querySelector('.ad-showing'); // reklama hrá v tom istom <video>
+  // Reklama hrá v tom istom <video>; sledujeme triedy na príslušnom prehrávači.
+  const adShowing = (v = mainVideo()) => {
+    const player = v?.closest?.('.html5-video-player');
+    return player
+      ? player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting')
+      : !!document.querySelector('.ad-showing, .ad-interrupting');
+  };
+  const canFinish = (v) => !!(v && (adShowing(v) || (Number.isFinite(v.duration) && !v.ended && videoLeftS(v) > 2)));
   let finishing = null; // kľúč dopozeraného videa
   const finishNow = () => {
     finishing = null;
-    chrome.runtime.sendMessage({ type: 'end' }).catch(() => {});
+    chrome.runtime.sendMessage({ type: 'end', fromFinish: true }).catch(() => {});
   };
-  document.addEventListener('ended', (e) => finishing && e.target === mainVideo() && !adShowing() && finishNow(), true);
+  document.addEventListener('ended', (e) => {
+    if (!finishing) return;
+    const v = mainVideo();
+    if (e.target !== v || adShowing(v)) return;
+    // Pri prechode z YouTube reklamy na video môže krátko prísť ended bez ended-mode; overíme po chvíli.
+    const player = v.closest?.('.html5-video-player');
+    if (player && !player.classList.contains('ended-mode')) {
+      setTimeout(() => finishing && v.ended && !adShowing(v) && finishNow(), 500);
+      return;
+    }
+    finishNow();
+  }, true);
 
   // Zostávajúci čas v rohu. Medzi tiknutiami sa odpočítava lokálne, klikať cezeň sa dá.
   const pill = document.createElement('div');
-  pill.setAttribute('data-nadych-left', '');
+  pill.setAttribute('data-breather-left', '');
   const pillShadow = pill.attachShadow({ mode: 'closed' });
   pillShadow.innerHTML = `<style>
       div { position: fixed; left: 16px; bottom: 16px; z-index: 2147483646; pointer-events: none;
@@ -139,14 +182,18 @@
   function teardown() {
     clearInterval(timer);
     clearInterval(clock);
+    clearInterval(autoplayTimer);
+    clearTimeout(exact);
+    finishing = null;
     overlay?.remove();
     overlay = null;
     pill.remove();
-    globalThis.nadych = false;
+    globalThis.breather = false;
   }
   const clock = setInterval(() => {
     if (orphaned()) return teardown();
     if (finishing && videoKey() !== finishing) return finishNow();
+    if (overlay?.updateFinish) overlay.updateFinish();
     if ((deadline || finishing) && active()) paint();
   }, 1000);
   // Vo fullscreene je vidieť len fullscreen prvok, tak odpočet ide s ním.
@@ -159,19 +206,27 @@
 
   async function beat(resume = false) {
     if (leaving) return;
+    const seq = ++beatSeq;
     let r;
     try {
       // Kým visí check-in, len sa pýtame na stav: čas sa nepočíta, ale predĺženie z inej karty ho zavrie.
-      r = await chrome.runtime.sendMessage({ type: overlay ? 'peek' : 'beat', resume });
+      r = await chrome.runtime.sendMessage({ type: overlay ? 'peek' : 'beat', resume, busy: !!overlay?.busy });
     } catch {
-      return orphaned() ? teardown() : clearInterval(timer); // rozšírenie sa medzitým reloadlo
+      return orphaned() ? teardown() : undefined; // prechodná chyba SW nezabije časovač, reload áno
     }
+    if (!r || seq !== beatSeq) return; // medzitým prebehla novšia akcia (napr. finish/extend)
     lastSent = Date.now();
-    root.toggleAttribute('data-nadych-focus', !!r.focus);
+    root.toggleAttribute('data-breather-focus', !!r.focus);
     clearTimeout(exact);
     finishing = r.state === 'finish' ? finishing ?? videoKey() : null;
-    if (r.state === 'finish' && !pill.isConnected) (document.fullscreenElement ?? root).append(pill);
-    if (r.state === 'finish' && overlay) closeOverlay(true); // karta dopozerá: check-in v nej nemá čo visieť
+    if (r.state === 'finish') {
+      if (overlay) {
+        closeOverlay(true); // karta dopozerá: check-in v nej nemá čo visieť
+        mainVideo()?.play().catch(() => {});
+      }
+      paint();
+      if (!pill.isConnected) (document.fullscreenElement ?? root).append(pill);
+    }
     if (r.state === 'ok' || r.state === 'expired') {
       deadline = Date.now() + Math.max(0, r.leftMs);
       paint();
@@ -180,7 +235,7 @@
     if (r.state === 'ok') {
       if (overlay && !overlay.busy) closeOverlay(false);
       // presne na konci limitu, nie až pri ďalšom 15 s tiknutí
-      if (r.leftMs < 15000) exact = setTimeout(() => active() && beat(), r.leftMs + 250);
+      if (r.leftMs < 15000) exact = setTimeout(() => active() && beat(), Math.max(0, r.leftMs) + 250);
     }
     if (r.state === 'expired' && !overlay) checkIn(r);
   }
@@ -199,25 +254,38 @@
 
   function closeOverlay(resumeVideo) {
     const o = overlay;
+    if (!o) return;
     overlay = null; // až potom play, inak by ho strážca vyššie hneď zastavil
     o.remove();
-    if (resumeVideo) o.paused.forEach((v) => v.play());
+    if (resumeVideo) o.paused.forEach((v) => v.play().catch(() => {}));
+  }
+
+  function activateFinish() {
+    beatSeq++;
+    finishing = videoKey();
+    closeOverlay(true);
+    paint();
+    if (!pill.isConnected) (document.fullscreenElement ?? root).append(pill);
+    mainVideo()?.play().catch(() => {});
+    beat();
   }
 
   async function checkIn(r) {
-    overlay = document.createElement('div');
-    overlay.setAttribute('data-nadych-checkin', '');
-    overlay.paused = [...document.querySelectorAll('video, audio')].filter((v) => !v.paused);
-    overlay.paused.forEach((v) => v.pause());
+    const el = document.createElement('div');
+    overlay = el;
+    el.setAttribute('data-breather-checkin', '');
+    el.paused = [...document.querySelectorAll('video, audio')].filter((v) => !v.paused);
+    el.paused.forEach((v) => v.pause());
     // Vo fullscreene a v obraze v obraze by check-in nebolo vidieť.
     document.exitFullscreen?.().catch(() => {});
     document.exitPictureInPicture?.().catch(() => {});
 
     ({ settings } = await chrome.storage.local.get('settings'));
+    if (overlay !== el) return; // medzitým zavreté inou kartou alebo teardownom
     const reason = settings.reasons.find((x) => x.id === r.reasonId);
     const alts = (reason?.alts ?? []).filter((a) => a.label);
 
-    const shadow = overlay.attachShadow({ mode: 'closed' });
+    const shadow = el.attachShadow({ mode: 'closed' });
     shadow.innerHTML = `
       <style>
         .back {
@@ -299,21 +367,42 @@
     $('more').hidden = !!r.capped; // po strope sa nepredlžuje
 
     // Dopozerať ide vždy (aj po strope), len pri videu s koncom (nie live).
-    const v = mainVideo();
-    if (v && Number.isFinite(v.duration) && videoLeftS(v) > 5) {
-      $('finish').hidden = false;
-      $('finish').textContent = adShowing() ? t('finish') : t('finish_min', { m: Math.ceil(videoLeftS(v) / 60) });
-      $('finish').onclick = async () => {
-        await chrome.runtime.sendMessage({ type: 'finish' });
-        finishing = videoKey();
+    // Aktualizujeme priebežne, ak sa video práve načítavalo alebo bežala reklama.
+    const finishBtn = $('finish');
+    let finishPending = false;
+    const updateFinish = () => {
+      const v = mainVideo();
+      if (!canFinish(v)) {
+        finishBtn.hidden = true;
+        return;
+      }
+      finishBtn.hidden = false;
+      finishBtn.textContent = adShowing(v) ? t('finish') : t('finish_min', { m: Math.max(1, Math.ceil(videoLeftS(v) / 60)) });
+    };
+    updateFinish();
+    el.updateFinish = updateFinish;
+    finishBtn.onclick = async () => {
+      if (finishPending) return;
+      finishPending = true;
+      let res;
+      try {
+        res = await chrome.runtime.sendMessage({ type: 'breathe' });
+      } catch {
+        finishPending = false;
+        return orphaned() ? teardown() : undefined;
+      }
+      finishPending = false;
+      if (res?.state === 'ok') {
+        beatSeq++;
         closeOverlay(true);
-        v.play().catch(() => {});
         beat();
-      };
-    }
+      } else if (res?.state === 'gate') {
+        closeOverlay(false);
+      }
+    };
 
     // Koniec: alternatíva s odkazom otvorí odkaz v tejto karte, inak sa karta zavrie.
-    const end = (go) => chrome.runtime.sendMessage({ type: 'end', go });
+    const end = (go) => chrome.runtime.sendMessage({ type: 'end', go }).catch(() => {});
     $('end').onclick = () => end();
     for (const a of alts) {
       const b = document.createElement('button');
@@ -325,7 +414,7 @@
 
     // Pokračovanie: najprv čakanie (podľa dôvodu, s každým predĺžením dlhšie), potom nový čas.
     $('more').onclick = () => {
-      overlay.busy = true;
+      el.busy = true;
       $('more').hidden = true;
       $('end').textContent = t('end_rather');
       show('wait');
@@ -339,6 +428,7 @@
       let left = r.waitS;
       let n = 0;
       const tick = () => {
+        if (overlay !== el) return;
         $('count').textContent = left;
         if (n % 5 === 0) $('line').textContent = lines[(n / 5) % lines.length];
         if (left <= 0) return pick();
@@ -354,21 +444,36 @@
       $('how').textContent = t('how_long');
       $('next').textContent = t('next_wait', { s: r.nextWaitS });
       $('end').textContent = t('end');
+      let extending = false;
       for (const m of settings.budgets) {
         const b = document.createElement('button');
         b.className = 'min';
         b.innerHTML = `<b>${m}</b>${t('min')}`;
         b.onclick = async () => {
-          await chrome.runtime.sendMessage({ type: 'extend', min: m });
-          closeOverlay(true);
-          beat();
+          if (extending) return;
+          extending = true;
+          let res;
+          try {
+            res = await chrome.runtime.sendMessage({ type: 'extend', min: m });
+          } catch {
+            extending = false;
+            return orphaned() ? teardown() : undefined;
+          }
+          if (res?.state === 'ok') {
+            beatSeq++;
+            closeOverlay(true);
+            beat();
+          } else {
+            extending = false;
+            if (res?.state === 'gate') closeOverlay(false);
+          }
         };
         $('mins').append(b);
       }
       $('end').focus();
     }
 
-    root.append(overlay);
+    root.append(el);
     $('end').focus();
   }
 })();

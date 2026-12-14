@@ -8,6 +8,9 @@ const mins = (ms) => Math.round(ms / 60e3);
 const show = (id) => document.querySelectorAll('.step').forEach((s) => { s.hidden = s.id !== id; });
 
 const to = new URLSearchParams(location.search).get('to');
+// Dopozerať: brána otvorená z check-inu na videu, len 30 s dychu a potom späť na video.
+const finishTab = +new URLSearchParams(location.search).get('finish');
+const FINISH_WAIT_S = 30;
 const settings = await getSettings();
 const records = await getRecords();
 const site = matchSite(to, settings.sites);
@@ -56,8 +59,9 @@ if (prev && prev.usedMs > (prev.plannedMin + 1) * 60e3) {
 
 // Denný strop: koľko zostáva, a keď je minutý, dnu už len po konkrétnu vec.
 const cap = capMin(settings.cap, Date.now());
-const capLeft = cap - mins(todayMs(records, Date.now()));
-const capped = capLeft <= 0;
+const capLeftMs = cap * 60e3 - todayMs(records, Date.now());
+const capped = capLeftMs <= 0;
+const capLeft = capped ? 0 : Math.max(1, mins(capLeftMs));
 $('cap').textContent = t(capped ? 'cap_hit' : 'cap_left', { c: cap, l: capLeft });
 $('cap').classList.toggle('hot', capped);
 const allowed = (r) => !capped || r.id === 'find';
@@ -106,12 +110,15 @@ addEventListener('keydown', (e) => {
   pick(r);
 });
 
+let entering = false;
 function pick(r) {
+  if (entering) return;
   reason = { ...r, alts: r.alts.filter((a) => a.label) }; // rozpísané prázdne riadky z nastavení preskoč
   rec.reasonId = r.id;
   rec.waitS = r.waitS;
   // Pass: hneď dnu, bez dychu a kamery. request() musí ísť synchrónne z kliknutia.
   if (hasPass(r)) {
+    entering = true;
     rec.pass = true;
     return (hasAccess ? Promise.resolve() : perms.request({ origins: originsFor(site) })).finally(() => enter(PASS.min));
   }
@@ -130,7 +137,7 @@ const SAY = t('say');
 
 // Krok 2: dych. Čas plynie len keď je táto karta aj jej okno vo fokuse (pri dvoch monitoroch nestačí, že je okno viditeľné).
 async function startBreath() {
-  await putRecord(rec);
+  if (!finishTab) await putRecord(rec); // dych pred dopozeraním nie je nový pokus o vstup
   show('s-breath');
   const stage = $('stage');
   const total = reason.waitS * 1000;
@@ -164,7 +171,7 @@ async function startBreath() {
     $('left').textContent = t('left', { s: Math.max(0, Math.ceil((total - elapsed) / 1000)) });
     if (elapsed < total) return requestAnimationFrame(frame);
     stream?.getTracks().forEach((t) => t.stop());
-    choose();
+    finishTab ? backToVideo() : choose();
   });
 }
 
@@ -230,17 +237,23 @@ for (const m of settings.budgets) {
   const b = document.createElement('button');
   b.className = 'budget';
   b.innerHTML = `<b>${m}</b><span>min</span>`;
-  b.onclick = () => (hasAccess ? Promise.resolve() : perms.request({ origins: originsFor(site) })).finally(() => enter(m));
+  b.onclick = () => {
+    if (entering) return;
+    entering = true;
+    (hasAccess ? Promise.resolve() : perms.request({ origins: originsFor(site) })).finally(() => enter(m));
+  };
   $('budgets').append(b);
 }
 
 async function enter(plannedMin) {
+  const now = Date.now();
   Object.assign(rec, {
+    t: now, // aby staršia otvorená karta s bránou neprehrala v lastEntered s medzitým skončenou reláciou
     outcome: 'entered',
     plannedMin,
     budgetMs: plannedMin * 60e3,
     usedMs: 0,
-    lastBeat: Date.now(),
+    lastBeat: now,
     ext: 0,
     focus: !!reason.focus,
   });
@@ -259,3 +272,18 @@ function win() {
 document.querySelectorAll('.close').forEach((b) => {
   b.onclick = () => chrome.tabs.getCurrent((tab) => chrome.tabs.remove(tab.id));
 });
+
+if (finishTab) {
+  reason = { waitS: settings.finishWaitS ?? FINISH_WAIT_S };
+  startBreath();
+}
+
+async function backToVideo() {
+  // Najprv zapíšeme finishTab priamo v backgrounde, potom aktivujeme kartu s videom a spustíme prehrávanie.
+  const res = await chrome.runtime.sendMessage({ type: 'finish', tabId: finishTab, url: to }).catch(() => null);
+  await chrome.tabs.update(finishTab, { active: true }).catch(() => {});
+  if (res?.state === 'finish') {
+    await chrome.tabs.sendMessage(finishTab, { type: 'breathed' }).catch(() => {});
+  }
+  chrome.tabs.getCurrent((tab) => tab && chrome.tabs.remove(tab.id));
+}

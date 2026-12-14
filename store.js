@@ -3,10 +3,10 @@ import { detectLang } from './i18n.js';
 
 // Mimo rozšírenia (náhľad stránok cez localhost) nahrádza chrome.storage localStorage.
 function devArea() {
-  const all = () => JSON.parse(localStorage.nadych || '{}');
+  const all = () => JSON.parse(localStorage.breather || localStorage.nadych || '{}');
   return {
     get: async (key) => (key == null ? all() : { [key]: all()[key] }),
-    set: async (items) => { localStorage.nadych = JSON.stringify({ ...all(), ...items }); },
+    set: async (items) => { localStorage.breather = JSON.stringify({ ...all(), ...items }); },
   };
 }
 

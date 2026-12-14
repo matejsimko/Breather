@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // Kópia rozšírenia s vopred povoleným localhost: dialóg s povolením sa v teste nedá odkliknúť.
-const EXT = mkdtempSync(join(tmpdir(), 'nadych-ext-'));
+const EXT = mkdtempSync(join(tmpdir(), 'breather-ext-'));
 cpSync(process.argv[2], EXT, { recursive: true, filter: (src) => !/\/(\.git|\.claude|tests|node_modules)(\/|$)/.test(src) });
 const manifest = JSON.parse(readFileSync(join(EXT, 'manifest.json'), 'utf8'));
 manifest.host_permissions = ['*://localhost/*', '*://*.localhost/*'];
@@ -15,7 +15,7 @@ const SITE = 'http://localhost:4173/tests/';
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
   '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
   '--no-first-run', '--no-default-browser-check', '--mute-audio',
-  '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'nadych-e2e-')), 'about:blank',
+  '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'breather-e2e-')), 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
 
 let seq = 0, buf = '';
